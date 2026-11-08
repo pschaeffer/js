@@ -2055,15 +2055,15 @@ class HDLmAI {
      
      This routine may (or may not) retry the inbound request using 
      a 'fallback' AI model. */
-  static async openRouterImproveWebpageV1(currentUrl,
-                                          originalHtml,
-                                          suggestionText,
-                                          versionAI,
-                                          chatTemplates, 
-                                          responseFormat,
-                                          responseSchema,
-                                          desiredImprovements,
-                                          undesiredImprovements) { 
+  static async openRouterModifyWebpageV1(currentUrl,
+                                         originalHtml,
+                                         suggestionText,
+                                         versionAI,
+                                         chatTemplates, 
+                                         responseFormat,
+                                         responseSchema,
+                                         desiredImprovements,
+                                         undesiredImprovements) { 
     /* Set the AI model to a null string. This gets the default 
        AI model. */
     let llmModelStr = null;
@@ -2124,11 +2124,16 @@ class HDLmAI {
     llmModelStr = 'openai/gpt-latest';
     llmModelStr = '~openai/gpt-5.6-sol-pro';
     llmModelStr = '~openai/gpt-5.6-luna-pro';
+    llmModelStr = 'openai/gpt-6-luna';
+    llmModelStr = 'openai/gpt-6.1-sol';
+    llmModelStr = 'openai/gpt-6-astra';
     llmModelStr = '~openai/gpt-5.6';
     llmModelStr = '~openai/gpt-latest';
     llmModelStr = 'gpt-5.6';
     llmModelStr = 'anthropic/claude-opus-5';
     llmModelStr = 'meta/muse-spark-1.2';
+    llmModelStr = 'meta/muse-spark-1.3-contributor';
+    llmModelStr = 'mistralai/mistral-nemo';
     llmModelStr = 'meta-llama/llama-4-maverick';
     llmModelStr = 'meta-llama/llama-4-scout';
     llmModelStr = 'meta-llama/llama-4-maverick';
@@ -2138,22 +2143,34 @@ class HDLmAI {
     llmModelStr = 'anthropic/claude-opus-5';
     llmModelStr = 'anthropic/claude-fable-5';
     llmModelStr = 'anthropic/claude-opus-5';
+    llmModelStr = 'anthropic/claude-opus-5.5';
+    llmModelStr = 'meta/muse-spark-1.3-contributor'; 
+    llmModelStr = 'mistralai/mistral-nemo';
+    llmModelStr = 'openai/gpt-6-astra';
+    llmModelStr = 'anthropic/claude-opus-5.5';
+    llmModelStr = 'mistralai/mistral-nemo';
+    llmModelStr = 'meta/muse-spark-1.3-contributor';
+    llmModelStr = 'openai/gpt-6-astra';
+    llmModelStr = 'anthropic/claude-haiku-5.5';
+    llmModelStr = 'anthropic/claude-opus-5';
     let aiResult = {};
     let retryCount = 0;
     while (true) {
-      aiResult = await HDLmAILow.openRouterImproveWebpageV1(llmModelStr, 
-                                                            currentUrl,
-                                                            originalHtml,
-                                                            suggestionText,
-                                                            versionAI,
-                                                            chatTemplates, 
-                                                            responseFormat,
-                                                            responseSchema,
-                                                            desiredImprovements,
-                                                            undesiredImprovements);    
-      /* Check if the function returned a null value and if so, retry
-         in some cases */ 
-      if (aiResult == null) {
+      aiResult = await HDLmAILow.openRouterModifyWebpageV1(llmModelStr, 
+                                                           currentUrl,
+                                                           originalHtml,
+                                                           suggestionText,
+                                                           versionAI,
+                                                           chatTemplates, 
+                                                           responseFormat,
+                                                           responseSchema,
+                                                           desiredImprovements,
+                                                           undesiredImprovements);    
+      /* Check if the function returned a null value or an error message
+         and if so, retry in some cases. Note that 'refusal' is treated 
+         as an error. */ 
+      if (aiResult == null ||
+          (typeof(aiResult) == 'string' && aiResult.startsWith('error'))) {
         retryCount++;
         if (retryCount <= 10) {
           continue;
@@ -2166,16 +2183,16 @@ class HDLmAI {
           aiResult.refusal == true           &&
           llmModelStr == null) {
         llmModelStr = 'fallback';
-        aiResult = await HDLmAILow.openRouterImproveWebpageV1(llmModelStr, 
-                                                              currentUrl,
-                                                              originalHtml,
-                                                              suggestionText,
-                                                              versionAI,
-                                                              chatTemplates, 
-                                                              responseFormat,
-                                                              responseSchema,
-                                                              desiredImprovements,
-                                                              undesiredImprovements);  
+        aiResult = await HDLmAILow.openRouterModifyWebpageV1(llmModelStr, 
+                                                             currentUrl,
+                                                             originalHtml,
+                                                             suggestionText,
+                                                             versionAI,
+                                                             chatTemplates, 
+                                                             responseFormat,
+                                                             responseSchema,
+                                                             desiredImprovements,
+                                                             undesiredImprovements);  
       }
       break;
     }
@@ -2187,15 +2204,15 @@ class HDLmAI {
      
      This routine invokes the HDLmAI.sendWebSocketsExecuteRequest routine 
      which runs the HDLmWebSockets.executeAIRequest routine. */
-  static async openRouterImproveWebpageV1NotUsed(currentUrl,
-                                                 originalHtml,
-                                                 suggestionText,
-                                                 versionAI,
-                                                 chatTemplates, 
-                                                 responseFormat,
-                                                 responseSchema,
-                                                 desiredImprovements,
-                                                 undesiredImprovements) { 
+  static async openRouterModifyWebpageV1NotUsed(currentUrl,
+                                                originalHtml,
+                                                suggestionText,
+                                                versionAI,
+                                                chatTemplates, 
+                                                responseFormat,
+                                                responseSchema,
+                                                desiredImprovements,
+                                                undesiredImprovements) { 
     /* let targetWebpageContents = await HDLmAI.getWebpage(webpageUrl); */
     /* console.log('Webpage content fetched from ' + webpageUrl); */
     /* console.log(targetWebpageContents); */
@@ -2224,7 +2241,7 @@ class HDLmAI {
        on the server and not be exposed to the client. */
     let improvementResponse;
     let openRouterModel = 'dummyModel';        
-    console.log('HDLmAI.openRouterImproveWebpageV1NotUsed: currentUrl = ' + currentUrl);
+    console.log('HDLmAI.openRouterModifyWebpageV1NotUsed: currentUrl = ' + currentUrl);
     let webpageServerPrompt = HDLmAI.replaceTemplateStrings(chatTemplates, 
                                                             'webpageServer', 
                                                             /* currentUrl */
@@ -2461,8 +2478,12 @@ class HDLmAI {
       typeStr = 'V3';
     else if (versionAI == 'OpenRouterV4')
       typeStr = 'V4';
+    else if (versionAI == 'openRouterWaiWAV1')
+      typeStr = 'Wai';
     else if (versionAI == 'openRouterWimWIV1')
       typeStr = 'Wim';
+    else if (versionAI == 'openRouterWmcWMV1')
+      typeStr = 'Wmc';
     else if (versionAI == 'openRouterWpiWIV1')
       typeStr = 'Wpi';
     else if (versionAI == 'openRouterWpsWIV1')
@@ -2477,7 +2498,9 @@ class HDLmAI {
              versionAI == 'OpenRouterV2'      ||
              versionAI == 'OpenRouterV3'      ||
              versionAI == 'OpenRouterV4'      ||
+             versionAI == 'openRouterWaiWAV1' ||
              versionAI == 'openRouterWimWIV1' ||
+             versionAI == 'openRouterWmcWMV1' ||
              versionAI == 'openRouterWpiWIV1' ||
              versionAI == 'openRouterWpsWIV1' ||
              versionAI == 'openRouterWsiWIV1')

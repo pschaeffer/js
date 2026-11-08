@@ -1881,6 +1881,36 @@ class HDLmUtility {
     let hostName = HDLmUtility.getHostNameFromUrl(urlValue);
     return hostName;
   }
+  /* The next routine returns the current ISO date to the caller.  
+     The ISO date is returned as a string in the format YYYYMMDD. */
+  static getIsoDate() {
+    let now = new Date();
+    return now.getFullYear().toString() +
+           (now.getMonth() + 1).toString().padStart(2, '0') +
+           now.getDate().toString().padStart(2, '0');
+  }
+  /* The next routine returns the current ISO date and time to the caller.  
+     The ISO date and time are returned using an array with the two elements.
+     The first element is the ISO date as a string in the format YYYYMMDD.
+     The second element is the ISO time as a string in the format HHMMSS. */
+  static getIsoDateTime() {
+    let now = new Date();
+    let isoDate = now.getFullYear().toString() +
+                  (now.getMonth() + 1).toString().padStart(2, '0') +
+                  now.getDate().toString().padStart(2, '0');
+    let isoTime = now.getHours().toString().padStart(2, '0') +
+                  now.getMinutes().toString().padStart(2, '0') +
+                  now.getSeconds().toString().padStart(2, '0');
+    return [isoDate, isoTime];
+  }
+  /* The next routine returns the current ISO time to the caller.  
+     The ISO time is returned as a string in the format HHMMSS. */
+  static getIsoTime() {
+    let now = new Date();
+    return now.getHours().toString().padStart(2, '0') +
+           now.getMinutes().toString().padStart(2, '0') +
+           now.getSeconds().toString().padStart(2, '0');
+  }
   /* The next routine takes a JavaScript object and converts it to
      a JSON string. The JSON string is returned to the caller. This
      conversion uses a built-in (and very helpful) JSON methid. */

@@ -59,14 +59,23 @@ class HDLmImprovements {
   /* Delete one improvement by zero-based index and report invalid index
      values using the standard HDLm error number 33. */
   static deleteImprovement(outerObj, index) {
+    /* Check if the outer object is null and return null if so */
     if (outerObj == null)
       return null;
     outerObj = HDLmImprovements.buildOuterObject(outerObj);
+    /* Make sure the index is a number */
     if (typeof(index) != 'number') {
       let errorMsg = `Improvement index (${typeof(index)}) is not a number`;
       HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
       return outerObj;
     }
+    /* Make sure the index is an integer */
+    if (!Number.isInteger(index)) {
+      let errorMsg = `Improvement index (${index}) is not a valid integer`;
+      HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
+      return outerObj;
+    }
+    /* Make sure the index is not negative */
     if (index < 0) {
       let errorMsg = `Improvement index (${index}) is too low`;
       HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
@@ -78,16 +87,20 @@ class HDLmImprovements {
       HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
       return outerObj;
     }
-    if (index > outerObj['Improvements'].length) {
+    /* Make sure the index is not too high */
+    if (index >= outerObj['Improvements'].length) {
       let errorMsg = `Improvement index (${index}) is too high`;
       HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
       return outerObj;
     }
+    /* Make sure there is at least one improvement to delete */
     if (outerObj['Improvements'].length == 0) {
       let errorMsg = `No improvements were passed to this routine`;
       HDLmError.buildError('Error', 'Delete improvement', 33, errorMsg);
       return outerObj;
     }
+    /* Delete the improvement at the specified index and
+       update the Last Modified timestamp */
     outerObj['Improvements'].splice(index, 1);
     outerObj['Last Modified'] = new Date().toISOString();
     return outerObj;
@@ -200,27 +213,6 @@ class HDLmImprovements {
         console.error(errorObj);
         return 'An error occurred while saving the improvements file: ' + errorObj.message;
       }
-    }
-    return null;
-  }
-  /* Save one generated HTML file to a previously selected directory.
-     The file name is supplied by the caller. */
-  static async saveGeneratedHtmlFile(rootDirectoryHandle, fileName, htmlText) {
-    if (rootDirectoryHandle == null)
-      return 'No directory selected for generated HTML files';
-    if (typeof(fileName) != 'string' || fileName == '')
-      return 'No file name was provided for the generated HTML file';
-    if (typeof(htmlText) != 'string' || htmlText == '')
-      return 'No generated HTML was provided';
-    try {
-      let fileHandle = await rootDirectoryHandle.getFileHandle(fileName, { create: true });
-      let writable = await fileHandle.createWritable();
-      await writable.write(htmlText);
-      await writable.close();
-    }
-    catch (errorObj) {
-      console.error(errorObj);
-      return 'An error occurred while saving a generated HTML file: ' + errorObj.message;
     }
     return null;
   }

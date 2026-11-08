@@ -14,6 +14,7 @@
 class HDLmMain {
   /* Handle overall initialization */
   static handleInitialization() { 
+    /* console.log('In HDLmMain.handleInitialization'); */
     /* This code is for testing the HDLmJSON parser. It is not meant
        to be executed. It is only meant to be used for testing the 
        HDLmJSON parser while it is being developed. */
@@ -70,7 +71,9 @@ class HDLmMain {
         HDLmAssert(false, errorText);
       } 
     }
-    /* console.log('In HDLmMain.handleInitialization'); */
+    console.log('In HDLmMain.handleInitialization'); 
+    console.log(window.location.href);
+    console.log(navigator.userAgent);
     /* let windowLocationPathName = window.location.pathname; */
     /* console.log('window.location.pathname', windowLocationPathName); */
     /* This routine may been invoked to build rules or it may have 
@@ -87,12 +90,16 @@ class HDLmMain {
         HDLmIndexOne.main();  
       if (1 == 2)
         HDLmManageRules.main();  
-      if (1 == 1)
+      if (1 == 2)
+        HDLmWebAiiImprover.main();
+      if (1 == 2)
+        HDLmWebMcpAdder.main();
+      if (1 == 2)
         HDLmWebpageImprover.main();
+      if (1 == 1)
+        HDLmWebpageImpsImprover.main();
       if (1 == 2)
         HDLmWebpagesImprover.main(); 
-      if (1 == 2)
-        HDLmWebpageImpsImprover.main();
       if (1 == 2)
         HDLmWebsiteImprover.main();
     } 
@@ -104,6 +111,8 @@ class HDLmMain {
       HDLmBuildRules.main();
       HDLmIndexOne.main();   
       HDLmManageRules.main();
+      HDLmWebAiiImprover.main();
+      HDLmWebMcpAdder.main();
       HDLmWebpageImprover.main();
       HDLmWebpageImpsImprover.main();
       HDLmWebpagesImprover.main();

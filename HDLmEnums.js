@@ -452,15 +452,46 @@ let HDLmUnReTypes = {
   "actionOff":      23,
 };
 Object.freeze(HDLmUnReTypes);
+/* The enum below defines the stages of webpage AI improver processing. 
+   Webpage AI improver processing takes many stages. They are defined 
+   below. */
+let HDLmWebAiiImproverStageTypes = {
+   "none":              0,
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebpageUi":     4,
+   "visibilityChange":  5
+};
+HDLmWebAiiImproverStageTypes.toString = function (enumVl) {
+  return Object.keys(HDLmWebAiiImproverStageTypes).filter(key => (HDLmWebAiiImproverStageTypes[key] == enumVl))[0];
+}
+Object.freeze(HDLmWebAiiImproverStageTypes);
+/* The enum below defines the stages of webpage MCP adder processing.
+   Webpage MCP adder processing takes many stages. They are defined below. */
+let HDLmWebMcpAdderStageTypes = {
+   "none":              0,
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebpageUi":     4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
+};
+HDLmWebMcpAdderStageTypes.toString = function (enumVl) {
+  return Object.keys(HDLmWebMcpAdderStageTypes).filter(key => (HDLmWebMcpAdderStageTypes[key] == enumVl))[0];
+}
+Object.freeze(HDLmWebMcpAdderStageTypes);
 /* The enum below defines the stages of webpage improver processing.
    Webpage improver processing takes many stages. They are defined below. */
 let HDLmWebpageImproverStageTypes = {
    "none":              0,
-   "setTitle":          1,
-   "checkServerStatus": 2,
-   "showWebpageUi":     3,
-   "beforeUnload":      4,
-   "visibilityChange":  5
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebpageUi":     4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
 };
 HDLmWebpageImproverStageTypes.toString = function (enumVl) {
   return Object.keys(HDLmWebpageImproverStageTypes).filter(key => (HDLmWebpageImproverStageTypes[key] == enumVl))[0];
@@ -470,11 +501,12 @@ Object.freeze(HDLmWebpageImproverStageTypes);
    Webpage improvements improver processing takes many stages. They are defined below. */
 let HDLmWebpageImpsImproverStageTypes = {
    "none":              0,
-   "setTitle":          1,
-   "checkServerStatus": 2,
-   "showWebpageUi":     3,
-   "beforeUnload":      4,
-   "visibilityChange":  5
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebpageUi":     4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
 };
 HDLmWebpageImpsImproverStageTypes.toString = function (enumVl) {
   return Object.keys(HDLmWebpageImpsImproverStageTypes).filter(key => (HDLmWebpageImpsImproverStageTypes[key] == enumVl))[0];
@@ -484,11 +516,12 @@ Object.freeze(HDLmWebpageImpsImproverStageTypes);
    Webpages improver processing takes many stages. They are defined below. */
 let HDLmWebpagesImproverStageTypes = {
    "none":              0,
-   "setTitle":          1,
-   "checkServerStatus": 2,
-   "showWebpagesUi":    3,
-   "beforeUnload":      4,
-   "visibilityChange":  5
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebpagesUi":    4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
 };
 HDLmWebpagesImproverStageTypes.toString = function (enumVl) {
   return Object.keys(HDLmWebpagesImproverStageTypes).filter(key => (HDLmWebpagesImproverStageTypes[key] == enumVl))[0];
@@ -498,11 +531,12 @@ Object.freeze(HDLmWebpagesImproverStageTypes);
    Website improver processing takes many stages. They are defined below. */
 let HDLmWebsiteImproverStageTypes = {
    "none":              0,
-   "setTitle":          1,
-   "checkServerStatus": 2,
-   "showWebsiteUi":     3,
-   "beforeUnload":      4,
-   "visibilityChange":  5
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebsiteUi":     4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
 };
 HDLmWebsiteImproverStageTypes.toString = function (enumVl) {
   return Object.keys(HDLmWebsiteImproverStageTypes).filter(key => (HDLmWebsiteImproverStageTypes[key] == enumVl))[0];

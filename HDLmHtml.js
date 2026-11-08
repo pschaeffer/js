@@ -1834,8 +1834,13 @@ class HDLmHtml {
      using the File System Access API. This routine returns an error 
      message to the caller if an error occurs. Otherwise, this routine
      returns null to the caller. Note that this routine does not work
-     in all browsers. */
-  static async saveHtml(htmlStr) {
+     in all browsers. 
+     
+     The caller may pass a directory handle (previously selected by the
+     user). If a directory handle is passed, the user is not prompted 
+     again. The HTML is saved directly in the directory using the 
+     suggested filename. */
+  static async saveHtml(suggestedNamePrefix, htmlStr, directoryHandle = null) {
     if (htmlStr == null) 
       return 'No HTML to save'; 
     /* Build a suggested filename using the current local date and time */
@@ -1846,14 +1851,18 @@ class HDLmHtml {
                   now.getHours().toString().padStart(2, '0') +
                   now.getMinutes().toString().padStart(2, '0') +
                   now.getSeconds().toString().padStart(2, '0');
-    let suggestedName = 'improved_webpage-' + dateStr + '.html';
+    let suggestedName = suggestedNamePrefix + '-' + dateStr + '.html';
     /* Use the File System Access API to save the file */
-    try {
-      let fileHandle = await window.showSaveFilePicker({
-        suggestedName: suggestedName,
-        types: [{ description: 'HTML Files',
-                  accept: { 'text/html': ['.html'] } }]
-      });
+    try { 
+      let fileHandle;
+      if (directoryHandle != null)
+        fileHandle = await directoryHandle.getFileHandle(suggestedName, { create: true });
+      else
+        fileHandle = await window.showSaveFilePicker({
+          suggestedName: suggestedName,
+          types: [{ description: 'HTML Files',
+                    accept: { 'text/html': ['.html'] } }]
+        });
       let writable = await fileHandle.createWritable();
       await writable.write(htmlStr);
       await writable.close();

@@ -56,13 +56,17 @@ class HDLmWebSockets {
       /* Build the request type string based on the version and 
          type strings */
       else if (versionStr == 'OpenRouter') {
-        if (typeStr == 'Wim') {
+        if (typeStr == 'Wai')
+          requestType = 'executeOpenRouterRequest';
+        else if (typeStr == 'Wim') {
           requestType = 'executeOpenRouterRequest';
           /* The code below is used to test sending requests
              directly to OpenAI, instead of Open Router */
           if (HDLmWebSockets.useOpenRouter != true)
             requestType = 'executeOpenAIRequest';
         }
+        else if (typeStr == 'Wmc')
+          requestType = 'executeOpenRouterRequest';
         else if (typeStr == 'Wpi')
           requestType = 'executeOpenRouterRequest';
         else if (typeStr == 'Wps') {

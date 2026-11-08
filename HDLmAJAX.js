@@ -50,7 +50,7 @@ class HDLmAJAX {
     /* console.log(serverName); */
     /* The function below gains control when an AJAX error occurs.
        the error is reported by failing the current request. */
-    function runAJAXError() { 
+    function runAJAXError(event) { 
       console.log('In HDLmAJAX.runAJAX.runAJAXError'); 
       rejectFunction(Error("Network Error"));
     }

@@ -16,16 +16,16 @@ class HDLmAILow {
      
      This routine invokes the HDLmAI.sendWebSocketsExecuteRequest routine 
      which runs the HDLmWebSockets.executeAIRequest routine. */
-  static async openRouterImproveWebpageV1(llmModelStr,
-                                          currentUrl,
-                                          originalHtml,
-                                          suggestionText,
-                                          versionAI,
-                                          chatTemplates, 
-                                          responseFormat,
-                                          responseSchema,
-                                          desiredImprovements,
-                                          undesiredImprovements) { 
+  static async openRouterModifyWebpageV1(llmModelStr,
+                                         currentUrl,
+                                         originalHtml,
+                                         suggestionText,
+                                         versionAI,
+                                         chatTemplates, 
+                                         responseFormat,
+                                         responseSchema,
+                                         desiredImprovements,
+                                         undesiredImprovements) { 
     /* let targetWebpageContents = await HDLmAI.getWebpage(webpageUrl); */
     /* console.log('Webpage content fetched from ' + webpageUrl); */
     /* console.log(targetWebpageContents); */
@@ -44,7 +44,7 @@ class HDLmAILow {
        the try/catch block below and returned to the caller at the end
        of this routine. */
     let improvementContentObj = {};
-    console.log('HDLmAILow.openRouterImproveWebpageV1: improvementContentObj = ' + improvementContentObj);
+    console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
     let contextPrompt = HDLmAI.promptContextBothStr(chatTemplates,
                                                     'context');
     /* Build the Open Router context message */
@@ -55,7 +55,7 @@ class HDLmAILow {
        on the server and not be exposed to the client. */
     let improvementResponse;
     let openRouterModel = 'dummyModel';           
-    console.log('HDLmAILow.openRouterImproveWebpageV1: currentUrl = ' + currentUrl);              
+    console.log('HDLmAILow.openRouterModifyWebpageV1: currentUrl = ' + currentUrl);              
     let webpageServerPrompt = HDLmAI.replaceTemplateStrings(chatTemplates, 
                                                             'webpageServer', 
                                                             /* currentUrl, */
@@ -95,39 +95,54 @@ class HDLmAILow {
                                                      pluginsArray,
                                                      toolsArray,
                                                      responseSchema);
-    if (1 == 1) {
-      /*
-      bodyServerObj['max_completion_tokens'] = 1000;
-      bodyServerObj['max_tokens'] = 1000;
-      */
+    /* Set the maximum completion tokens and maximum tokens for the request.
+       These value are sent to the Open Router API */
+    if (1 == 1) {       
+      bodyServerObj['max_completion_tokens'] = 100 * 1000;
+      bodyServerObj['max_tokens'] = 100 * 1000;    
+    }  
+    /* Set th0 service tier value for the request.
+       These value are sent to the Open Router API */
+    if (1 == 2) {       
+      bodyServerObj["service_tier"] = "priority" 
+    } 
+    /* Convert the bodyServerObj to a JSON string for debugging */
+    if (1 == 2) {  
+      /* Convert the bodyServerObj to a JSON string for debugging */
+      let xyz = JSON.stringify(bodyServerObj);
+    }
+    /* Store the bodyServerObj in local storage for debugging purposes */
+    if (1 == 2) {
       /* HDLmUtility.saveJsonToLocalStorage('HDLmWebpageBodyJson', bodyServerObj) */
+    }
+    /* Send the request to the Open Router API */
+    if (1 == 1) {      
       improvementResponse = await HDLmAI.sendWebSocketsExecuteRequest(bodyServerObj, 
                                                                       llmModelStr, 
                                                                       versionAI);      
     }
-    /* Return the webpage improvement response from the caller */
+    /* Return the webpage improvement response from the caller 
+       or an error message */
     let improvementObj; 
     try {
       /* Parse the improvement response */
       /* HDLmUtility.saveUtf8Blob('ImprovementResponse', improvementResponse); */
       improvementObj = JSON.parse(improvementResponse);  
-      console.log('HDLmAILow.openRouterImproveWebpageV1: improvementContentObj = ' + improvementContentObj);
+      console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
     } 
     /* Catch any errors that occur during parsing */
     catch (error) {
       HDLmUtility.logStringInParts('Improvement:', improvementResponse, 20);
       console.log('Error parsing Open Router improvement response: ' + error);
-      let errorText = 'Error parsing Open Router improvement response: ' + error;
-      console.log('HDLmAILow.openRouterImproveWebpageV1: improvementContentObj = ' + improvementContentObj);
-      HDLmAssert(false, errorText);
+      console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
+      return 'error parsing improvement response';
     }
     /* Get the choices list from the improvement response */
     let improvementChoicesList = improvementObj['choices'];
     if (improvementChoicesList == null) {
       console.log('Error: No choices found in Open Router improvement response');
-      let errorText = 'No choices found in Open Router improvement response';
-      console.log('HDLmAILow.openRouterImproveWebpageV1: improvementContentObj = ' + improvementContentObj);
-      HDLmAssert(false, errorText);
+      console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
+      return 'error no choices found';
     }  
     /* get the first choice from the choices list */
     let improvementFirstChoice = improvementChoicesList[0];
@@ -135,16 +150,14 @@ class HDLmAILow {
     let improvementMessageObj = improvementFirstChoice['message'];
     if (improvementMessageObj == null) {
       console.log('Error: Message object not built in Open Router improvement response');
-      let errorText = 'Message object not built in Open Router improvement response';
-      console.log('HDLmAILow.openRouterImproveWebpageV1: improvementContentObj = ' + improvementContentObj);
-      HDLmAssert(false, errorText);
+      console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
+      return 'error message object not built';
     }  
     /* Check for refusals in the message object */
     if (improvementMessageObj['refusal'] != null) {
       console.log('Error: Message object has refusal set in Open Router improvement response');
-      improvementContentObj['refusal'] = true;
-      console.log('HDLmAILow.openRouterImproveWebpageV1: returning improvementContentObj = ' + improvementContentObj);
-      return improvementContentObj;
+      console.log('HDLmAILow.openRouterModifyWebpageV1: improvementContentObj = ' + improvementContentObj);
+      return 'error refusal';
     } 
     /* Get the content from the message object. The 
        content is expected to be a JSON string that
@@ -162,7 +175,6 @@ class HDLmAILow {
     /* Catch any errors that occur during parsing */
     catch (error) {
       console.log('Error parsing Open Router improvement content: ' + error);
-      let errorText = 'Error parsing Open Router improvement content: ' + error;
       /* Get the length of the improvement message content */ 
       let improvementMessageContentLen = improvementMessageContent.length;  
       /* Check if the improvement message content is too long. 
@@ -173,11 +185,11 @@ class HDLmAILow {
       /* Display the string in Hexadecimal for debugging purposes */
       let improvementMessageContentHex = HDLmString.stringToHex(improvementMessageContent);
       HDLmUtility.logStringInParts('Content (Hex):', improvementMessageContentHex, 20);      
-      HDLmAssert(false, errorText);
+      return 'error parsing improvement content';
     }
     /* let improvementHtml = improvementContentObj['improvedHtml']; */
     /* Return the improved HTML (in an object) to the caller */
-    console.log('HDLmAILow.openRouterImproveWebpageV1: returning improvementContentObj = ' + improvementContentObj);
+    console.log('HDLmAILow.openRouterModifyWebpageV1: returning improvementContentObj = ' + improvementContentObj);
     return improvementContentObj;
   };
   /* This routine gets an improved website from Open Router
@@ -235,7 +247,8 @@ class HDLmAILow {
                                                                       llmModelStr, 
                                                                       versionAI);      
     }
-    /* Return the webpage improvement response from the caller */
+    /* Return the webpage improvement response from the caller 
+       or an error message */
     let improvementObj; 
     try {
       /* Parse the improvement response */    
@@ -245,15 +258,13 @@ class HDLmAILow {
     catch (error) {
       HDLmUtility.logStringInParts('Improvement:', improvementResponse, 20);
       console.log('Error parsing Open Router improvement response: ' + error);
-      let errorText = 'Error parsing Open Router improvement response: ' + error;
-      HDLmAssert(false, errorText);
+      return 'error parsing improvement response';
     }
     /* Get the choices list from the improvement response */
     let improvementChoicesList = improvementObj['choices'];
     if (improvementChoicesList == null) {
       console.log('Error: No choices found in Open Router improvement response');
-      let errorText = 'No choices found in Open Router improvement response';
-      HDLmAssert(false, errorText);
+      return 'error no choices found';
     }  
     /* get the first choice from the choices list */
     let improvementFirstChoice = improvementChoicesList[0];
@@ -261,14 +272,12 @@ class HDLmAILow {
     let improvementMessageObj = improvementFirstChoice['message'];
     if (improvementMessageObj == null) {
       console.log('Error: Message object not built in Open Router improvement response');
-      let errorText = 'Message object not built in Open Router improvement response';
-      HDLmAssert(false, errorText);
+      return 'error message object not built';
     }  
     /* Check for refusals in the message object */
     if (improvementMessageObj['refusal'] != null) {
       console.log('Error: Message object has refusal set in Open Router improvement response');
-      let errorText = 'Message object has refusal set in Open Router improvement response';
-      HDLmAssert(false, errorText);
+      return 'error refusal';
     } 
     /* Get the content from the message object. The 
        content is expected to be a JSON string that
@@ -285,7 +294,6 @@ class HDLmAILow {
     /* Catch any errors that occur during parsing */
     catch (error) {
       console.log('Error parsing Open Router improvement content: ' + error);
-      let errorText = 'Error parsing Open Router improvement content: ' + error;
       /* Get the length of the improvement message content */ 
       let improvementMessageContentLen = improvementMessageContent.length;  
       /* Check if the improvement message content is too long. 
@@ -296,7 +304,7 @@ class HDLmAILow {
       /* Display the string in Hexadecimal for debugging purposes */
       let improvementMessageContentHex = HDLmString.stringToHex(improvementMessageContent);
       HDLmUtility.logStringInParts('Content (Hex):', improvementMessageContentHex, 20);      
-      HDLmAssert(false, errorText);
+      return 'error parsing improvement content';
     }
     /* let improvementHtml = improvementContentObj['improvedHtml']; */
     /* Return the improved HTML (in an object) to the caller */
