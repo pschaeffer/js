@@ -7,188 +7,156 @@
  * @author Peter
  */
 "use strict";
-/* The HDLmReactSeven class is not used to create any objects.
-   However, it does contain all of the React code used by the
-   website improver. No other React code should be used by the
-   website improver. */
+/* The HDLmReactSeven class is not used to create any objects. It contains
+   all of the React code used by the website improver (HDLmWebsiteImprover).
+   No hooks are used. The caller keeps all of the state and renders again
+   (using renderReact) when the state changes. */
 class HDLmReactSeven {
-  /* Build the overall React application for the website improver.
-     This routine is a React function component and it uses React
-     hooks. The properties passed to this routine contain the
-     heading, the help text, and the routines that do the actual
-     work. The state of the user interface is kept in this routine. */
-  static buildApp(appProps) {
-    let [urlText, setUrlText] = React.useState('');
-    let [suggestionText, setSuggestionText] = React.useState('');
-    let [createRule, setCreateRule] = React.useState(false);
-    let [urlReady, setUrlReady] = React.useState(false);
-    let [busy, setBusy] = React.useState(false);
-    let busyRef = React.useRef(false);
-    let urlBusyRef = React.useRef(false);
-    let urlTextRef = React.useRef('');
-    let helpText = appProps.helpText;
-    /* The URL text changed. The URL must be checked again when
-       the user presses the enter key. */
-    let urlChange = (event) => {
-      urlTextRef.current = event.target.value;
-      setUrlText(event.target.value);
-      setUrlReady(false);
+  /* Build a React button element. A disabled button is grayed out. */
+  static buildButtonElement(idValue, buttonText, onClickFunction, disabledValue, titleText) {
+    let buttonStyle = {
+      'borderRadius': '25px',
+      'margin': '2px 6px 2px 0px',
+      'padding': '10px 20px',
+      'backgroundColor': disabledValue ? '#cccccc' : '#007bff',
+      'color': disabledValue ? '#666666' : 'white',
+      'border': 'none',
+      'cursor': disabledValue ? 'not-allowed' : 'pointer'
     };
-    /* Check the URL only when the user presses the enter key */
-    let urlKeyDown = async (event) => {
-      if (event.key != 'Enter')
-        return;
-      if (urlBusyRef.current)
-        return;
-      urlBusyRef.current = true;
-      let enteredText = urlTextRef.current;
-      try {
-        let urlStr = await appProps.onUrlEnter(enteredText);
-        /* Ignore the result if the user changed the URL text
-           while the URL was being checked */
-        if (urlStr == null || urlTextRef.current != enteredText)
-          return;
-        urlTextRef.current = urlStr;
-        setUrlText(urlStr);
-        setUrlReady(true);
-      }
-      finally {
-        urlBusyRef.current = false;
-      }
+    let propsValue = {
+      'id': idValue,
+      'type': 'button',
+      'onClick': onClickFunction,
+      'disabled': disabledValue,
+      'title': titleText,
+      'style': buttonStyle
     };
-    /* Handle a click on the improve button. Later clicks are
-       ignored until the first click is done. The improve routine
-       is invoked directly from the click so that the directory
-       picker is still allowed to run. */
-    let improveClick = async () => {
-      if (busyRef.current)
-        return;
-      busyRef.current = true;
-      setBusy(true);
-      try {
-        await appProps.onImprove(suggestionText);
-      }
-      finally {
-        busyRef.current = false;
-        setBusy(false);
-      }
-    };
-    let createRuleChange = (event) => {
-      appProps.onCreateRuleChange(event.target.checked);
-      setCreateRule(event.target.checked);
-    };
-    /* Build the heading */
-    let headingElement = React.createElement('h2', null, appProps.heading['pageText']);
-    /* Build the URL label and the URL input area. The label is on top
-       of the input area and no space is put between them. */
-    let urlLabelElement = React.createElement('label',
-                                              { htmlFor: 'urlInputWsiWIV1',
-                                                style: { display: 'block', margin: 0 } },
-                                              helpText['url']);
-    let urlInputElement = React.createElement('input',
-                                              { type: 'text',
-                                                id: 'urlInputWsiWIV1',
-                                                autoFocus: true,
-                                                size: 80,
-                                                value: urlText,
-                                                onChange: urlChange,
-                                                onKeyDown: urlKeyDown,
-                                                style: { display: 'block', margin: 0 } });
-    /* Build the suggestion label and the suggestion area */
-    let suggestionLabelElement = React.createElement('label',
-                                                     { htmlFor: 'suggestionInputWsiWIV1',
-                                                       style: { display: 'block', margin: 0 } },
-                                                     helpText['suggestion']);
-    let suggestionInputElement = React.createElement('textarea',
-                                                     { id: 'suggestionInputWsiWIV1',
-                                                       rows: 6,
-                                                       cols: 80,
-                                                       placeholder: helpText['suggestionPlaceholder'],
-                                                       value: suggestionText,
-                                                       onChange: (event) => setSuggestionText(event.target.value),
-                                                       style: { display: 'block', margin: 0 } });
-    let suggestionElement = React.createElement('div',
-                                                { style: { marginTop: '20px' } },
-                                                suggestionLabelElement,
-                                                suggestionInputElement);
-    /* Build the checkbox. The checkbox always works, even if
-       a URL has not been entered. */
-    let createRuleInputElement = React.createElement('input',
-                                                     { type: 'checkbox',
-                                                       id: 'createRuleInputWsiWIV1',
-                                                       checked: createRule,
-                                                       onChange: createRuleChange });
-    let createRuleElement = React.createElement('label',
-                                                { style: { display: 'block', marginTop: '10px' } },
-                                                createRuleInputElement,
-                                                ' ' + helpText['createRule']);
-    /* Build the improve button and the directory help text. The button
-       is grayed out until a valid URL has been entered and used. */
-    let improveElement = React.createElement('div',
-                                             { style: { marginTop: '30px' } },
-                                             HDLmReactSeven.buildButton('improveButtonWsiWIV1',
-                                                                        'Improve',
-                                                                        urlReady && !busy,
-                                                                        improveClick),
-                                             React.createElement('div',
-                                                                 { style: { marginTop: '10px' } },
-                                                                 helpText['directory']));
-    let spinnerElement = null;
-    if (busy)
-      spinnerElement = HDLmReactSeven.buildSpinner();
-    return React.createElement(React.Fragment,
-                               null,
-                               headingElement,
-                               React.createElement('div', null, urlLabelElement, urlInputElement),
-                               suggestionElement,
-                               createRuleElement,
-                               improveElement,
-                               spinnerElement);
+    return React.createElement('button', propsValue, buttonText);
   }
-  /* Build a React button element. The button is grayed out when
-     the button is not enabled. */
-  static buildButton(idValue, labelText, enabled, onClickFunction) {
-    let buttonStyle = { borderRadius: '25px',
-                        padding: '10px 20px',
-                        backgroundColor: enabled ? '#007bff' : '#b0b0b0',
-                        color: 'white',
-                        border: 'none',
-                        cursor: enabled ? 'pointer' : 'not-allowed' };
-    return React.createElement('button',
-                               { id: idValue,
-                                 disabled: !enabled,
-                                 onClick: onClickFunction,
-                                 style: buttonStyle },
-                               labelText);
+  /* Build a React checkbox element with a label. The checkbox is uncontrolled
+     so the browser maintains its checked state regardless of URL entry. */
+  static buildCheckboxElement(idValue, labelText, onChangeFunction, titleText) {
+    let inputProps = {
+      'type': 'checkbox',
+      'id': idValue,
+      'defaultChecked': false,
+      'onChange': onChangeFunction,
+      'title': titleText
+    };
+    let inputElement = React.createElement('input', inputProps);
+    let labelProps = {
+      'htmlFor': idValue,
+      'title': titleText
+    };
+    let labelElement = React.createElement('label', labelProps, labelText);
+    return React.createElement('div', null, inputElement, labelElement);
   }
-  /* Build a left-aligned spinner that actually spins. The keyframes
-     needed for the spinning are built in a style element. */
-  static buildSpinner() {
-    let keyframesText = '@keyframes HDLmSpinnerWsiWIV1 { ' +
-                        'from { transform: rotate(0deg); } ' +
-                        'to { transform: rotate(360deg); } }';
-    let spinnerStyle = { width: '32px',
-                         height: '32px',
-                         boxSizing: 'border-box',
-                         border: '4px solid #d0d0d0',
-                         borderTopColor: '#007bff',
-                         borderRadius: '50%',
-                         animation: 'HDLmSpinnerWsiWIV1 1s linear infinite' };
-    return React.createElement('div',
-                               { style: { marginTop: '20px', textAlign: 'left' } },
-                               React.createElement('style', null, keyframesText),
-                               React.createElement('div', { role: 'status', 'aria-label': 'Working', style: spinnerStyle }));
+  /* Build a React heading element */
+  static buildHeadingElement(tagValue, headingText) {
+    return React.createElement(tagValue, null, headingText);
   }
-  /* Get the React root for the DOM element where the React
-     elements are to be rendered */
+  /* Build a React single-line input element. The input is uncontrolled
+     so that rendering again never changes what the user has typed. */
+  static buildInputElement(idValue, initialValue, onChangeFunction, onKeyDownFunction, titleText, autoFocusValue) {
+    let inputStyle = {
+      'display': 'block',
+      'margin': '0px'
+    };
+    let propsValue = {
+      'type': 'text',
+      'id': idValue,
+      'size': 80,
+      'autoFocus': autoFocusValue,
+      'autoComplete': 'off',
+      'spellCheck': false,
+      'defaultValue': initialValue,
+      'onChange': onChangeFunction,
+      'onKeyDown': onKeyDownFunction,
+      'title': titleText,
+      'style': inputStyle
+    };
+    return React.createElement('input', propsValue);
+  }
+  /* Build a React label element shown on top of its input with no vertical gap */
+  static buildLabelElement(forValue, labelText, titleText) {
+    let labelStyle = {
+      'display': 'block',
+      'margin': '0px',
+      'fontWeight': 'bold'
+    };
+    let propsValue = {
+      'htmlFor': forValue,
+      'title': titleText,
+      'style': labelStyle
+    };
+    return React.createElement('label', propsValue, labelText);
+  }
+  /* Build a left-aligned spinner element that rotates continuously */
+  static buildSpinnerElement(idValue) {
+    let cssText = '@keyframes HDLmReactSevenSpin { ' +
+                  'from { transform: rotate(0deg); } ' +
+                  'to { transform: rotate(360deg); } }';
+    let styleElement = React.createElement('style', null, cssText);
+    let spinnerStyle = {
+      'width': '32px',
+      'height': '32px',
+      'border': '4px solid #cccccc',
+      'borderTopColor': '#007bff',
+      'borderRadius': '50%',
+      'animation': 'HDLmReactSevenSpin 1s linear infinite'
+    };
+    let spinnerProps = {
+      'id': idValue,
+      'role': 'status',
+      'aria-label': 'Working',
+      'style': spinnerStyle
+    };
+    let spinnerElement = React.createElement('div', spinnerProps);
+    let containerStyle = {
+      'textAlign': 'left'
+    };
+    return React.createElement('div', { 'style': containerStyle }, styleElement, spinnerElement);
+  }
+  /* Build a React multi-line text area element */
+  static buildTextAreaElement(idValue, initialValue, placeholderText, onChangeFunction, numberOfRows, numberOfCols, titleText) {
+    let textAreaStyle = {
+      'display': 'block',
+      'margin': '0px'
+    };
+    let propsValue = {
+      'id': idValue,
+      'rows': numberOfRows,
+      'cols': numberOfCols,
+      'placeholder': placeholderText,
+      'defaultValue': initialValue,
+      'onChange': onChangeFunction,
+      'title': titleText,
+      'style': textAreaStyle
+    };
+    return React.createElement('textarea', propsValue);
+  }
+  /* Build a React text element */
+  static buildTextElement(tagValue, propsValue, textString) {
+    return React.createElement(tagValue, propsValue, textString);
+  }
+  /* Get and return the React root container for a DOM element ID */
   static getRootContainer(idValue) {
     let container = document.getElementById(idValue);
-    let root = ReactDOM.createRoot(container);
-    return root;
+    return ReactDOM.createRoot(container);
   }
-  /* Render the website improver application in the React root
-     passed by the caller */
-  static renderApp(reactRoot, appProps) {
-    reactRoot.render(React.createElement(HDLmReactSeven.buildApp, appProps));
+  /* Put one or more React elements in a div spaced down by marginTopValue pixels */
+  static putElementsInDiv(marginTopValue, elements) {
+    let divStyle = {
+      'marginTop': marginTopValue + 'px'
+    };
+    return React.createElement('div', { 'style': divStyle }, ...elements);
+  }
+  /* Put one or more React elements in a React fragment */
+  static putElementsInFragment(elements) {
+    return React.createElement(React.Fragment, null, ...elements);
+  }
+  /* Render React elements in the React root passed by the caller */
+  static renderReact(rootObj, appElements) {
+    rootObj.render(appElements);
   }
 }

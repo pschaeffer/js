@@ -74,6 +74,8 @@ class HDLmWebSockets {
         }
         else if (typeStr == 'Wsi')
           requestType = 'executeOpenRouterRequest';
+        else if (typeStr == 'Wso')
+          requestType = 'executeOpenRouterRequest';
         else if (typeStr == 'V1')
           requestType = 'executeOpenRouterRequest';
         else if (typeStr == 'V2' ||

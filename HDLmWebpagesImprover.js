@@ -7,27 +7,20 @@
  * @author Peter
  */
 "use strict";
-/* The following string controls what type and version of the AI
-   code is used by the webpages improver */
 let useAIVersionWpsWIV1 = 'openRouterWpsWIV1';
-/* The heading is set below. It is in this object so that it
-   can be easily accessed and changed if needed. */
 const headingWpsWIV1 = {
   'pageText': 'Pages Revenue Improver'
 };
-/* The help text is set below. It labels and explains the related
-   parts of the user interface. The suggestion placeholder text is
-   never sent to the host AI. */
 const helpTextWpsWIV1 = {
-  'url':                   'Enter URL (of website) to improve',
-  'suggestion':            'Suggestion (optional)',
+  'url': 'Enter URL (of website) to improve',
+  'suggestion': 'Suggestion (optional)',
   'suggestionPlaceholder': 'Enter a suggestion for the pages revenue improver',
-  'createRule':            'Create rules for the updated pages',
-  'progress':              'URLs processed',
-  'improve':               'Improve',
-  'directory':             'Enter a directory where webpages will be saved'
+  'createRule': 'Create rules for the updated pages',
+  'progress': 'URLs processed',
+  'improveButton': 'Improve',
+  'improveButtonTitle': 'Convert the webpages of the original website into improved webpages',
+  'directory': 'Enter a directory where webpages will be saved'
 };
-/* The chat templates are used to build the prompts sent to the AI */
 const openRouterChatTemplatesWpsWIV1 = {
   'context': 'You are an expert at improving webpages to increase conversion rates and revenue.\n' +
              'Copy everything from the old HTML to the generated HTML by default unless a change is made.\n' +
@@ -43,13 +36,9 @@ const openRouterChatTemplatesWpsWIV1 = {
                    '{{html}}\n' +
                    'User suggestion: {{suggest}}\n'
 };
-/* Build the JSON response format. This response format is
-   used to get JSON output from an LLM. */
 const openRouterResponseFormatTypeJsonObjectWpsWIV1 = {
   'type': 'json_object'
 };
-/* Build the JSON schema for the structured output response format.
-   The response has the improved HTML and a list of improvements. */
 const openRouterResponseJsonSchemaImproverWpsWIV1 = {
   'type': 'json_schema',
   'json_schema': {
@@ -61,7 +50,7 @@ const openRouterResponseJsonSchemaImproverWpsWIV1 = {
       'properties': {
         'improvedHtml': {
           'type': 'string',
-          'description': 'The complete improved HTML'
+          'description': 'The complete improved HTML document'
         },
         'improvements': {
           'type': 'array',
@@ -75,7 +64,7 @@ const openRouterResponseJsonSchemaImproverWpsWIV1 = {
               },
               'Why': {
                 'type': 'string',
-                'description': 'Why the change will improve conversion and revenue'
+                'description': 'Why the change will increase conversion rates and revenue'
               }
             },
             'required': ['What', 'Why'],
@@ -88,88 +77,71 @@ const openRouterResponseJsonSchemaImproverWpsWIV1 = {
     }
   }
 };
-/* The HDLmWebpagesImprover class doesn't actually do anything by itself.
-   However, it does define a set of static methods that are used to improve
-   the webpages of a website. No instances of this class can ever be created.
-   The main routine is invoked by other code (for example, HDLmMain.js). */
+/* The HDLmWebpagesImprover class provides static methods for improving
+   all of the webpages of a website to increase conversion rates and revenue.
+   The main routine is invoked by other code (for example, HDLmMain.js).
+   No instances of this class are ever created. */
 class HDLmWebpagesImprover {
-  /* The original URL (with a protocol) and the HTML for the original URL */
-  static currentUrl = null;
-  static originalHtml = null;
-  /* Should rules be created for the improved webpages? */
-  static createRuleFlag = false;
-  /* Is an improve request running now? */
-  static improveRunning = false;
-  /* The progress information, the routines that are told when the progress
-     information changes, and the timing information used to guess how much
-     of the current URL has been done */
-  static progressInfo = { started: false,
-                          processing: false,
-                          processedCount: 0,
-                          totalCount: 0,
-                          currentNumber: 0,
-                          fraction: 0 };
-  static progressListeners = [];
-  static progressPageStartMs = 0;
-  static progressDoneDurationMs = 0;
-  /* Counts and functions used to handle browser events */
-  static visibilityChangeHiddenCount = 0;
-  static visibilityChangeVisibleCount = 0;
-  static visibilityChangeResolveFunction = null;
-  static beforeUnloadResolveFunction = null;
-  /* This routine adds a Google Analytics tag to a block of HTML. The tag
-     includes a marker string and the current date and GMT time. The
-     modified HTML is returned to the caller. */
+  /* Add a base tag right after the opening head tag in HTML */
+  static addBaseUrl(htmlStr, currentUrl) {
+    if (typeof(htmlStr) != 'string')
+      return htmlStr;
+    if (typeof(currentUrl) != 'string' || currentUrl == '')
+      return htmlStr;
+    let escapedUrl = currentUrl.replace(/"/g, '&quot;');
+    let baseTag = '<base href="' + escapedUrl + '">';
+    let headRegex = /<head(\s[^>]*)?>/i;
+    if (headRegex.test(htmlStr))
+      return htmlStr.replace(headRegex, function(matchStr) {
+        return matchStr + baseTag;
+      });
+    let htmlRegex = /<html(\s[^>]*)?>/i;
+    if (htmlRegex.test(htmlStr))
+      return htmlStr.replace(htmlRegex, function(matchStr) {
+        return matchStr + '<head>' + baseTag + '</head>';
+      });
+    return '<head>' + baseTag + '</head>' + htmlStr;
+  }
+  /* Add a script to the generated HTML that sends a Google Analytics tag
+     using HDLmGAWpsTag and the GMT date and time separated by underscores */
   static addGoogleAnalyticsTag(htmlStr) {
-    let now = new Date();
-    let dateGmt = now.getUTCFullYear().toString() +
-                  (now.getUTCMonth() + 1).toString().padStart(2, '0') +
-                  now.getUTCDate().toString().padStart(2, '0');
-    let timeGmt = now.getUTCHours().toString().padStart(2, '0') +
-                  now.getUTCMinutes().toString().padStart(2, '0') +
-                  now.getUTCSeconds().toString().padStart(2, '0');
-    let gaTagValue = 'HDLmGAWpsTag-' + dateGmt + '-' + timeGmt;
-    let gaScript = '<script>(function(){var tag="' + gaTagValue +
-                   '";if(typeof gtag==="function"){gtag("event",tag,' +
-                   '{event_category:"HDLmGAWpsTag",event_label:tag});}})();</script>';
-    let bodyClose = htmlStr.toLowerCase().lastIndexOf('</body>');
-    if (bodyClose >= 0)
-      return htmlStr.substring(0, bodyClose) + gaScript + htmlStr.substring(bodyClose);
+    if (typeof(htmlStr) != 'string')
+      return htmlStr;
+    let gaTag = 'HDLmGAWpsTag_' + HDLmWebpagesImprover.getGmtStamp();
+    let gaScript = '<script>' +
+                   '(function() {' +
+                   '  var tagValue = "' + gaTag + '";' +
+                   '  if (typeof gtag === "function") {' +
+                   '    gtag("event", tagValue, { "event_category": "HDLmGAWpsTag", "event_label": tagValue });' +
+                   '  }' +
+                   '  else if (Array.isArray(window.dataLayer)) {' +
+                   '    window.dataLayer.push({ "event": tagValue, "event_label": tagValue });' +
+                   '  }' +
+                   '})();' +
+                   '</script>';
+    let bodyCloseRegex = /<\/body>/i;
+    if (bodyCloseRegex.test(htmlStr))
+      return htmlStr.replace(bodyCloseRegex, gaScript + '</body>');
+    let headCloseRegex = /<\/head>/i;
+    if (headCloseRegex.test(htmlStr))
+      return htmlStr.replace(headCloseRegex, gaScript + '</head>');
     return htmlStr + gaScript;
   }
-  /* This routine when called, adds an event listener to the window
-     object. The event listener is used to detect when the user
-     unloads the browser. */
+  /* Add a beforeunload event listener to the window */
   static beforeUnloadAdd() {
     window.addEventListener('beforeunload', (event) => {
       HDLmWebpagesImprover.beforeUnloadDone(event);
     });
   }
-  /* This routine is called when the user unloads the browser. The
-     routine is used to resolve the promise that was created before
-     the user unloaded the browser. */
+  /* Handle the beforeunload event */
   static beforeUnloadDone(event) {
     if (HDLmWebpagesImprover.beforeUnloadResolveFunction != null)
-      HDLmWebpagesImprover.beforeUnloadResolveFunction('The browser was unloaded');
+      HDLmWebpagesImprover.beforeUnloadResolveFunction('The browser was closed');
   }
-  /* This routine builds the properties passed to the React code. The
-     properties contain the heading, the help text, and the routines
-     that do the actual work. */
-  static buildAppProps() {
-    return { heading: headingWpsWIV1,
-             helpText: helpTextWpsWIV1,
-             getProgress: HDLmWebpagesImprover.getProgressInfo,
-             subscribeProgress: HDLmWebpagesImprover.subscribeProgress,
-             onUrlEnter: HDLmWebpagesImprover.handleUrlEnter,
-             onImprove: HDLmWebpagesImprover.handleImprove,
-             onCreateRuleChange: HDLmWebpagesImprover.handleCreateRuleChange };
-  }
-  /* This routine builds the relative file-system save path from the
-     path of a URL. Each '/' in the path becomes a subfolder. A path
-     that is empty or that ends with '/' gets index.html added to it.
-     A last part with no file extension gets .html added to it so that
-     it can not conflict with a subfolder of the same name. The relative
-     path is returned to the caller. */
+  /* Build the relative file-system save path from the path of a URL. Each
+     '/' in the path becomes a subfolder. A path that is empty or that ends
+     with '/' gets index.html added to it. A last part with no file extension
+     gets .html added to it so that it can not conflict with a subfolder. */
   static buildSaveRelativePath(pathValue) {
     let pathParts = [];
     for (let onePart of pathValue.split('/')) {
@@ -191,9 +163,76 @@ class HDLmWebpagesImprover {
       pathParts[pathParts.length - 1] += '.html';
     return pathParts.join('/');
   }
-  /* Check if the server is reachable by sending a server-status
-     message over HTTP GET. This routine returns true if the server
-     is up and false if the server is down. */
+  /* Build the complete React UI element using HDLmReactSix */
+  static buildUiElement() {
+    let headingElement = HDLmReactSix.buildHeadingElement('h2', headingWpsWIV1['pageText']);
+    let urlLabelElement = HDLmReactSix.buildLabelElement('hdlmUrlInputWpsWIV1',
+                                                         helpTextWpsWIV1['url'],
+                                                         helpTextWpsWIV1['url']);
+    let urlInputElement = HDLmReactSix.buildInputElement('hdlmUrlInputWpsWIV1',
+                                                         HDLmWebpagesImprover.enteredUrlText,
+                                                         HDLmWebpagesImprover.handleUrlChange,
+                                                         HDLmWebpagesImprover.handleUrlKeyDown,
+                                                         helpTextWpsWIV1['url'],
+                                                         true);
+    let urlDivElement = HDLmReactSix.putElementsInDiv(0, [urlLabelElement, urlInputElement]);
+    let suggestionLabelElement = HDLmReactSix.buildLabelElement('hdlmSuggestionTextAreaWpsWIV1',
+                                                                helpTextWpsWIV1['suggestion'],
+                                                                helpTextWpsWIV1['suggestion']);
+    let suggestionTextAreaElement = HDLmReactSix.buildTextAreaElement('hdlmSuggestionTextAreaWpsWIV1',
+                                                                      HDLmWebpagesImprover.suggestionText,
+                                                                      helpTextWpsWIV1['suggestionPlaceholder'],
+                                                                      HDLmWebpagesImprover.handleSuggestionChange,
+                                                                      6,
+                                                                      80,
+                                                                      helpTextWpsWIV1['suggestion']);
+    let suggestionDivElement = HDLmReactSix.putElementsInDiv(20, [suggestionLabelElement, suggestionTextAreaElement]);
+    let checkboxElement = HDLmReactSix.buildCheckboxElement('hdlmCreateRuleCheckboxWpsWIV1',
+                                                            helpTextWpsWIV1['createRule'],
+                                                            HDLmWebpagesImprover.handleCreateRuleChange,
+                                                            helpTextWpsWIV1['createRule']);
+    let checkboxDivElement = HDLmReactSix.putElementsInDiv(15, [checkboxElement]);
+    let progressElements = [HDLmReactSix.buildProgressElement('hdlmProgressWpsWIV1',
+                                                              helpTextWpsWIV1['progress'],
+                                                              HDLmWebpagesImprover.getProgressFraction())];
+    if (HDLmWebpagesImprover.urlValid &&
+        HDLmWebpagesImprover.originalHtml != null &&
+        HDLmWebpagesImprover.improveStarted &&
+        HDLmWebpagesImprover.totalCount > 0)
+      progressElements.push(HDLmReactSix.buildTextElement('div',
+                                                          { 'style': { 'marginTop': '4px' } },
+                                                          HDLmWebpagesImprover.processedCount + ' of ' + HDLmWebpagesImprover.totalCount + ' processed'));
+    let progressDivElement = HDLmReactSix.putElementsInDiv(15, progressElements);
+    let improveDisabled = !HDLmWebpagesImprover.urlValid ||
+                          HDLmWebpagesImprover.originalHtml == null ||
+                          HDLmWebpagesImprover.isImproving;
+    let improveButtonElement = HDLmReactSix.buildButtonElement('hdlmImproveButtonWpsWIV1',
+                                                               helpTextWpsWIV1['improveButton'],
+                                                               HDLmWebpagesImprover.handleImproveClick,
+                                                               improveDisabled,
+                                                               helpTextWpsWIV1['improveButtonTitle']);
+    let directoryHelpElement = HDLmReactSix.buildTextElement('div',
+                                                             { 'style': { 'marginTop': '8px' } },
+                                                             helpTextWpsWIV1['directory']);
+    let buttonDivElement = HDLmReactSix.putElementsInDiv(30, [improveButtonElement, directoryHelpElement]);
+    let statusElements = [];
+    if (HDLmWebpagesImprover.processing) {
+      statusElements.push(HDLmReactSix.buildSpinnerElement('hdlmSpinnerWpsWIV1'));
+      statusElements.push(HDLmReactSix.buildTextElement('div',
+                                                        { 'style': { 'marginTop': '10px' } },
+                                                        'Processing URL ' + HDLmWebpagesImprover.currentNumber + ' of ' + HDLmWebpagesImprover.totalCount));
+    }
+    let statusDivElement = HDLmReactSix.putElementsInDiv(20, statusElements);
+    return HDLmReactSix.putElementsInFragment([headingElement,
+                                               urlDivElement,
+                                               suggestionDivElement,
+                                               checkboxDivElement,
+                                               progressDivElement,
+                                               buttonDivElement,
+                                               statusDivElement]);
+  }
+  /* Check if the server is reachable by sending a server-status message
+     over HTTPS GET using HDLmAJAX. Returns true if up and false if down. */
   static async checkServerStatus() {
     let requestAJAXAsyncTrue = true;
     let requestType = 'URL';
@@ -219,17 +258,15 @@ class HDLmWebpagesImprover {
       return false;
     }
   }
-  /* This routine displays an error message passed to it. The
-     error message is displayed as an alert box. */
+  /* Display an error message to the user */
   static displayErrorMessage(errorMessage) {
     alert(errorMessage);
   }
-  /* This routine fetches the HTML for a URL. The HTML is returned
-     to the caller. If the HTML cannot be fetched or the URL is not
-     a webpage, a null value is returned to the caller. */
+  /* Fetch the HTML for a URL. A null value is returned if the HTML
+     cannot be fetched or if the URL is not a webpage. */
   static async fetchPageHtml(urlStr) {
     try {
-      let responseObj = await fetch(urlStr);
+      let responseObj = await fetch(urlStr, { 'method': 'GET' });
       if (!responseObj.ok) {
         console.log('HDLmWebpagesImprover.fetchPageHtml: status = ' + responseObj.status + ' for ' + urlStr);
         return null;
@@ -246,18 +283,28 @@ class HDLmWebpagesImprover {
       return null;
     }
   }
-  /* This routine walks the path parts array and creates or opens
-     the required subdirectory handles under the root handle.
-     The final directory handle is returned to the caller. */
+  /* Walk the path parts and create (or open) each subdirectory under the
+     root directory handle. The last directory handle is returned. */
   static async getDirectoryHandleForPath(rootDirectoryHandle, pathParts) {
     let directoryHandle = rootDirectoryHandle;
     for (let onePart of pathParts)
-      directoryHandle = await directoryHandle.getDirectoryHandle(onePart, { create: true });
+      directoryHandle = await directoryHandle.getDirectoryHandle(onePart, { 'create': true });
     return directoryHandle;
   }
-  /* This routine gets the modified website URL. The protocol prefix
-     (and the '://' after it), the query string, and the fragment are
-     removed. A path of '/' becomes an empty string. */
+  /* Return the current GMT date and time as YYYYMMDD_HHMMSS */
+  static getGmtStamp() {
+    let now = new Date();
+    let gmtDate = now.getUTCFullYear().toString() +
+                  (now.getUTCMonth() + 1).toString().padStart(2, '0') +
+                  now.getUTCDate().toString().padStart(2, '0');
+    let gmtTime = now.getUTCHours().toString().padStart(2, '0') +
+                  now.getUTCMinutes().toString().padStart(2, '0') +
+                  now.getUTCSeconds().toString().padStart(2, '0');
+    return gmtDate + '_' + gmtTime;
+  }
+  /* Get the modified website URL. The protocol prefix (and the '://' after
+     it), the query string, and the fragment are removed. A path of '/'
+     becomes an empty string. */
   static getModifiedWebsiteUrl(urlStr) {
     let modifiedUrl = urlStr.trim();
     modifiedUrl = modifiedUrl.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, '');
@@ -268,33 +315,39 @@ class HDLmWebpagesImprover {
       modifiedUrl = modifiedUrl.substring(0, slashIndex);
     return modifiedUrl;
   }
-  /* This routine guesses the fraction (0.0 to 1.0) of all of the URLs
-     that have been processed. The guess includes the fraction of the
-     current URL that has been done. That fraction is based on how long
-     the prior URLs took. There is no history for the first URL, so the
-     fraction for the first URL is zero. */
-  static getProgressFraction(infoObj) {
-    if (infoObj['totalCount'] <= 0)
+  /* Return the number of URLs (processed and unprocessed) */
+  static getProcessingTotal() {
+    return HDLmWebpagesImprover.totalCount;
+  }
+  /* Return the fraction (zero to one) of all of the URLs that have been
+     processed. This includes a guess at how much of the current URL is done
+     based on how long the prior URLs took. The first URL has no history, so
+     the guess for the first URL is zero. */
+  static getProgressFraction() {
+    let totalCount = HDLmWebpagesImprover.getProcessingTotal();
+    if (totalCount <= 0)
       return 0;
-    let currentFraction = 0;
-    if (infoObj['processing'] && infoObj['processedCount'] > 0) {
-      let averageMs = HDLmWebpagesImprover.progressDoneDurationMs / infoObj['processedCount'];
-      if (averageMs > 0)
-        currentFraction = Math.min(1, (Date.now() - HDLmWebpagesImprover.progressPageStartMs) / averageMs);
+    let currentGuess = 0;
+    let durations = HDLmWebpagesImprover.processDurations;
+    if (HDLmWebpagesImprover.processing && durations.length > 0) {
+      let averageMillis = durations.reduce((sumValue, durationValue) => sumValue + durationValue, 0) / durations.length;
+      if (averageMillis > 0)
+        currentGuess = Math.min(1.0, (Date.now() - HDLmWebpagesImprover.processStartMillis) / averageMillis);
     }
-    return Math.min(1, (infoObj['processedCount'] + currentFraction) / infoObj['totalCount']);
+    return Math.min(1.0, (HDLmWebpagesImprover.processedCount + currentGuess) / totalCount);
   }
-  /* This routine returns the current progress information */
-  static getProgressInfo() {
-    return HDLmWebpagesImprover.progressInfo;
-  }
-  /* This routine scans a webpage for links to other webpages of the same
-     website. An array of the URLs (with no query string or fragment) is
-     returned to the caller. */
+  /* Scan a webpage for links to other webpages of the same website. An array
+     of URLs (without query strings or fragments) is returned. */
   static getUrlsFromHtml(htmlStr, pageUrl) {
-    let pageUrlObj = new URL(pageUrl);
-    let htmlDoc = new DOMParser().parseFromString(htmlStr, 'text/html');
     let urlList = [];
+    let pageUrlObj;
+    try {
+      pageUrlObj = new URL(pageUrl);
+    }
+    catch (errorObj) {
+      return urlList;
+    }
+    let htmlDoc = new DOMParser().parseFromString(htmlStr, 'text/html');
     for (let anchorElement of htmlDoc.querySelectorAll('a[href]')) {
       let hrefStr = anchorElement.getAttribute('href').trim();
       if (hrefStr == '')
@@ -310,8 +363,7 @@ class HDLmWebpagesImprover {
         continue;
       if (linkUrlObj.host != pageUrlObj.host)
         continue;
-      /* Only links that may be webpages are used. Links to other
-         types of files (such as images) are ignored. */
+      /* Links to other types of files (such as images) are ignored */
       let lastPart = linkUrlObj.pathname.split('/').pop();
       let dotIndex = lastPart.lastIndexOf('.');
       if (dotIndex >= 0 && !/^(html?|xhtml|php|aspx?|jsp)$/i.test(lastPart.substring(dotIndex + 1)))
@@ -322,112 +374,132 @@ class HDLmWebpagesImprover {
     }
     return urlList;
   }
-  /* This routine is called when the user changes the state of the
-     checkbox that controls whether rules are created */
-  static handleCreateRuleChange(checkedValue) {
-    HDLmWebpagesImprover.createRuleFlag = checkedValue;
+  /* Track changes to the create-rule checkbox */
+  static handleCreateRuleChange(event) {
+    HDLmWebpagesImprover.createRuleChecked = event.target.checked;
   }
-  /* This routine improves the website. The user is asked for the
-     directory used to save the improved webpages. This must be done
-     first so that the browser still allows the prompt. Later requests
-     are ignored until the first request is done. */
-  static async handleImprove(suggestionText) {
-    if (HDLmWebpagesImprover.improveRunning)
+  /* Handle clicks on the Improve button. The directory picker runs first so
+     that the click is still allowed to open it. Later clicks are ignored
+     until the first click is done. */
+  static async handleImproveClick() {
+    if (HDLmWebpagesImprover.isImproving)
       return;
-    if (HDLmWebpagesImprover.currentUrl == null || HDLmWebpagesImprover.originalHtml == null)
+    if (!HDLmWebpagesImprover.urlValid || HDLmWebpagesImprover.originalHtml == null)
       return;
-    HDLmWebpagesImprover.improveRunning = true;
+    HDLmWebpagesImprover.isImproving = true;
+    let startUrl = HDLmWebpagesImprover.originalUrl;
+    let startHtml = HDLmWebpagesImprover.originalHtml;
     try {
-      if (typeof(window.showDirectoryPicker) != 'function') {
-        HDLmWebpagesImprover.displayErrorMessage('The browser does not support directory selection');
+      let directoryHandle = await HDLmWebpagesImprover.pickDirectory();
+      if (directoryHandle == null)
+        return;
+      HDLmWebpagesImprover.resetProgress();
+      HDLmWebpagesImprover.improveStarted = true;
+      HDLmWebpagesImprover.renderUi();
+      let isoDate = HDLmUtility.getIsoDate();
+      let isoTime = HDLmUtility.getIsoTime();
+      let origFileName = 'original_webpage_' + isoDate + '_' + isoTime + '.html';
+      let origError = await HDLmWebpagesImprover.saveFileToDirectory(directoryHandle,
+                                                                     origFileName,
+                                                                     startHtml);
+      if (origError != null) {
+        HDLmWebpagesImprover.displayErrorMessage(origError);
         return;
       }
-      let directoryHandle = await window.showDirectoryPicker({ mode: 'readwrite',
-                                                               startIn: 'documents' });
-      /* The suggestion placeholder text is never sent to the host AI */
-      let localSuggestion = typeof(suggestionText) == 'string' ? suggestionText.trim() : '';
-      if (localSuggestion == helpTextWpsWIV1['suggestionPlaceholder'])
-        localSuggestion = '';
-      await HDLmWebpagesImprover.improveWebsiteAndSave(directoryHandle, localSuggestion);
-    }
-    catch (errorObj) {
-      if (errorObj != null && errorObj.name == 'AbortError')
-        console.log('HDLmWebpagesImprover.handleImprove: the user did not select a directory');
-      else {
-        console.error(errorObj);
-        HDLmWebpagesImprover.displayErrorMessage('An error occurred while improving the website: ' + errorObj.message);
+      let originalWithBase = HDLmWebpagesImprover.addBaseUrl(startHtml, startUrl);
+      let origBaseFileName = 'original_webpage_withbase_' + isoDate + '_' + isoTime + '.html';
+      let origBaseError = await HDLmWebpagesImprover.saveFileToDirectory(directoryHandle,
+                                                                         origBaseFileName,
+                                                                         originalWithBase);
+      if (origBaseError != null) {
+        HDLmWebpagesImprover.displayErrorMessage(origBaseError);
+        return;
       }
+      await HDLmWebpagesImprover.improveWebsiteAndSave(directoryHandle, startUrl, startHtml);
     }
     finally {
-      HDLmWebpagesImprover.improveRunning = false;
+      HDLmWebpagesImprover.isImproving = false;
+      HDLmWebpagesImprover.processing = false;
+      HDLmWebpagesImprover.renderUi();
     }
   }
-  /* This routine is called when the user presses the enter key in the
-     URL input area. The URL is checked and the HTML for the URL is
-     fetched. The URL (with a protocol) is returned to the caller. If
-     the URL is not valid or cannot be fetched, an error message is
-     displayed and a null value is returned. */
-  static async handleUrlEnter(urlText) {
-    if (HDLmWebpagesImprover.improveRunning) {
-      HDLmWebpagesImprover.displayErrorMessage('The URL can not be changed while webpages are being improved');
-      return null;
-    }
-    let validateResult = HDLmWebpagesImprover.validateUrl(urlText);
-    if (validateResult[0] != '') {
-      HDLmWebpagesImprover.displayErrorMessage('The URL is not valid: ' + validateResult[0]);
-      return null;
-    }
-    let urlStr = validateResult[1];
-    let originalHtml = await HDLmWebpagesImprover.fetchPageHtml(urlStr);
-    if (originalHtml == null) {
-      HDLmWebpagesImprover.displayErrorMessage('The webpage ' + urlStr + ' could not be fetched');
-      return null;
-    }
-    HDLmWebpagesImprover.currentUrl = urlStr;
-    HDLmWebpagesImprover.originalHtml = originalHtml;
-    HDLmWebpagesImprover.progressDoneDurationMs = 0;
-    HDLmWebpagesImprover.progressInfo = { started: false,
-                                          processing: false,
-                                          processedCount: 0,
-                                          totalCount: 0,
-                                          currentNumber: 0,
-                                          fraction: 0 };
-    HDLmWebpagesImprover.updateProgress({});
-    return urlStr;
+  /* Track changes to the suggestion textarea */
+  static handleSuggestionChange(event) {
+    HDLmWebpagesImprover.suggestionText = event.target.value;
   }
-  /* This routine improves each webpage of the website and immediately
-     saves each improved webpage in the directory selected by the user.
-     The webpages are kept in a queue. Each webpage is scanned for links
-     to additional webpages and a webpage is removed from the queue after
-     it has been improved. */
-  static async improveWebsiteAndSave(directoryHandle, suggestionText) {
-    let startUrl = HDLmWebpagesImprover.currentUrl;
-    let startHtml = HDLmWebpagesImprover.originalHtml;
+  /* Track changes to the URL input box and invalidate the prior URL fetch */
+  static handleUrlChange(event) {
+    HDLmWebpagesImprover.enteredUrlText = event.target.value;
+    if (HDLmWebpagesImprover.urlValid || HDLmWebpagesImprover.originalHtml != null) {
+      HDLmWebpagesImprover.urlValid = false;
+      HDLmWebpagesImprover.originalHtml = null;
+      if (!HDLmWebpagesImprover.isImproving)
+        HDLmWebpagesImprover.resetProgress();
+      HDLmWebpagesImprover.renderUi();
+    }
+  }
+  /* Validate and fetch the entered URL when the Enter key is pressed */
+  static async handleUrlKeyDown(event) {
+    if (event.key != 'Enter')
+      return;
+    if (HDLmWebpagesImprover.isFetchingUrl || HDLmWebpagesImprover.isImproving)
+      return;
+    HDLmWebpagesImprover.isFetchingUrl = true;
+    try {
+      let normalizedUrl;
+      let validationError;
+      [normalizedUrl, validationError] = HDLmWebpagesImprover.validateAndNormalizeUrl(event.target.value);
+      if (validationError != null) {
+        HDLmWebpagesImprover.urlValid = false;
+        HDLmWebpagesImprover.originalHtml = null;
+        HDLmWebpagesImprover.displayErrorMessage(validationError);
+        HDLmWebpagesImprover.renderUi();
+        return;
+      }
+      HDLmWebpagesImprover.enteredUrlText = normalizedUrl;
+      event.target.value = normalizedUrl;
+      let fetchedHtml = await HDLmWebpagesImprover.fetchPageHtml(normalizedUrl);
+      if (fetchedHtml == null || fetchedHtml.trim() == '') {
+        HDLmWebpagesImprover.urlValid = false;
+        HDLmWebpagesImprover.originalHtml = null;
+        HDLmWebpagesImprover.displayErrorMessage('The webpage ' + normalizedUrl + ' could not be fetched');
+        HDLmWebpagesImprover.renderUi();
+        return;
+      }
+      HDLmWebpagesImprover.originalUrl = normalizedUrl;
+      HDLmWebpagesImprover.originalHtml = fetchedHtml;
+      HDLmWebpagesImprover.urlValid = true;
+      HDLmWebpagesImprover.resetProgress();
+      HDLmWebpagesImprover.renderUi();
+    }
+    finally {
+      HDLmWebpagesImprover.isFetchingUrl = false;
+    }
+  }
+  /* Improve each webpage of the website and immediately save each improved
+     webpage in the directory selected by the user. The webpages to improve
+     are kept in a list (queue). Each webpage is scanned for links to more
+     webpages and each webpage is removed from the list after it is improved. */
+  static async improveWebsiteAndSave(directoryHandle, startUrl, startHtml) {
     let failedCount = 0;
-    let processedCount = 0;
-    /* The list (queue) of webpages to improve and the modified URLs of the
-       webpages that are queued or that have been processed */
     let urlQueue = [startUrl];
     let queuedUrls = new Set([HDLmWebpagesImprover.getModifiedWebsiteUrl(startUrl)]);
     let processedUrls = new Set();
-    HDLmWebpagesImprover.progressDoneDurationMs = 0;
-    HDLmWebpagesImprover.updateProgress({ started: true,
-                                          processing: true,
-                                          processedCount: 0,
-                                          totalCount: 1,
-                                          currentNumber: 1 });
-    /* The guess of how much of the current URL is done changes over time */
-    let progressTimer = setInterval(() => HDLmWebpagesImprover.updateProgress({}), 500);
+    HDLmWebpagesImprover.processing = true;
+    HDLmWebpagesImprover.totalCount = 1;
+    HDLmWebpagesImprover.renderUi();
+    let progressTimer = setInterval(() => HDLmWebpagesImprover.renderUi(), 500);
     try {
       while (urlQueue.length > 0) {
         let pageUrl = urlQueue[0];
-        let modifiedUrl = HDLmWebpagesImprover.getModifiedWebsiteUrl(pageUrl);
-        HDLmWebpagesImprover.progressPageStartMs = Date.now();
-        HDLmWebpagesImprover.updateProgress({ processedCount: processedCount,
-                                              totalCount: processedCount + urlQueue.length,
-                                              currentNumber: processedCount + 1 });
-        let originalHtml = pageUrl == startUrl ? startHtml :
-                                                 await HDLmWebpagesImprover.fetchPageHtml(pageUrl);
+        let pageModifiedUrl = HDLmWebpagesImprover.getModifiedWebsiteUrl(pageUrl);
+        HDLmWebpagesImprover.currentNumber = HDLmWebpagesImprover.processedCount + 1;
+        HDLmWebpagesImprover.totalCount = HDLmWebpagesImprover.processedCount + urlQueue.length;
+        HDLmWebpagesImprover.processStartMillis = Date.now();
+        HDLmWebpagesImprover.renderUi();
+        let originalHtml = startHtml;
+        if (pageUrl != startUrl)
+          originalHtml = await HDLmWebpagesImprover.fetchPageHtml(pageUrl);
         let improvedHtml = null;
         if (originalHtml != null) {
           for (let foundUrl of HDLmWebpagesImprover.getUrlsFromHtml(originalHtml, pageUrl)) {
@@ -444,94 +516,82 @@ class HDLmWebpagesImprover {
             queuedUrls.add(foundModifiedUrl);
             urlQueue.push(foundUrl);
           }
-          HDLmWebpagesImprover.updateProgress({ totalCount: processedCount + urlQueue.length });
+          HDLmWebpagesImprover.totalCount = HDLmWebpagesImprover.processedCount + urlQueue.length;
+          HDLmWebpagesImprover.renderUi();
           try {
             let aiResult = await HDLmAI.openRouterModifyWebpageV1(pageUrl,
                                                                   originalHtml,
-                                                                  suggestionText,
+                                                                  HDLmWebpagesImprover.suggestionText.trim(),
                                                                   useAIVersionWpsWIV1,
                                                                   openRouterChatTemplatesWpsWIV1,
                                                                   openRouterResponseFormatTypeJsonObjectWpsWIV1,
                                                                   openRouterResponseJsonSchemaImproverWpsWIV1,
                                                                   '',
                                                                   '');
-            if (aiResult != null && typeof(aiResult) == 'object' &&
-                typeof(aiResult['improvedHtml']) == 'string' && aiResult['improvedHtml'] != '')
-              improvedHtml = HDLmWebpagesImprover.addGoogleAnalyticsTag(aiResult['improvedHtml']);
+            if (aiResult != null &&
+                typeof(aiResult) == 'object' &&
+                typeof(aiResult['improvedHtml']) == 'string' &&
+                aiResult['improvedHtml'] != '') {
+              improvedHtml = HDLmWebpagesImprover.addBaseUrl(aiResult['improvedHtml'], pageUrl);
+              improvedHtml = HDLmWebpagesImprover.addGoogleAnalyticsTag(improvedHtml);
+            }
+            else
+              console.error('No improved HTML returned for ' + pageUrl);
           }
           catch (errorObj) {
             console.error(errorObj);
           }
         }
         if (improvedHtml != null) {
-          /* Create the rule (if requested) as soon as the improved webpage is available */
-          if (HDLmWebpagesImprover.createRuleFlag) {
-            try {
-              HDLmHtml.storeWebpageRule({
-                urlStr: pageUrl,
-                webpageStr: improvedHtml
-              });
-            }
-            catch (errorObj) {
-              console.error(errorObj);
-              HDLmWebpagesImprover.displayErrorMessage('The rule could not be created: ' + errorObj.message);
-            }
-          }
-          try {
-            await HDLmWebpagesImprover.savePage(directoryHandle, pageUrl, improvedHtml);
-          }
-          catch (errorObj) {
-            console.error(errorObj);
+          /* The rule is created as soon as the improved webpage is available */
+          HDLmWebpagesImprover.storeRule(pageUrl, improvedHtml);
+          let saveError = await HDLmWebpagesImprover.savePage(directoryHandle, pageUrl, improvedHtml);
+          if (saveError != null) {
+            console.error(saveError);
             failedCount++;
           }
         }
-        else {
-          console.log('HDLmWebpagesImprover - The webpage could not be improved: ' + pageUrl);
+        else
           failedCount++;
-        }
-        /* The webpage is removed from the queue after it has been processed */
         urlQueue.shift();
-        queuedUrls.delete(modifiedUrl);
-        processedUrls.add(modifiedUrl);
-        processedCount++;
-        HDLmWebpagesImprover.progressDoneDurationMs += Date.now() - HDLmWebpagesImprover.progressPageStartMs;
-        HDLmWebpagesImprover.updateProgress({ processedCount: processedCount,
-                                              totalCount: processedCount + urlQueue.length });
+        queuedUrls.delete(pageModifiedUrl);
+        processedUrls.add(pageModifiedUrl);
+        HDLmWebpagesImprover.processDurations.push(Date.now() - HDLmWebpagesImprover.processStartMillis);
+        HDLmWebpagesImprover.processedCount++;
+        HDLmWebpagesImprover.totalCount = HDLmWebpagesImprover.processedCount + urlQueue.length;
+        HDLmWebpagesImprover.renderUi();
       }
     }
     finally {
       clearInterval(progressTimer);
-      HDLmWebpagesImprover.updateProgress({ processing: false });
+      HDLmWebpagesImprover.processing = false;
+      HDLmWebpagesImprover.renderUi();
     }
     if (failedCount > 0)
       HDLmWebpagesImprover.displayErrorMessage(failedCount + ' webpage(s) could not be improved or saved');
   }
-  /* Provide the main routine */
+  /* Entry point for the webpages revenue improver */
   static main() {
     let windowLocationPathName = window.location.pathname;
     if (!HDLmWebpagesImprover.shouldProgramRun(windowLocationPathName))
       return;
+    window.focus();
     let stage = HDLmWebpagesImproverStageTypes.getConfigs;
     HDLmWebpagesImprover.nextStage(stage, null);
   }
-  /* This routine handles the next stage of webpages improver processing.
-     The next stage is determined by many things, not the least of
-     which is whether the prior stage worked or not. */
+  /* Execute stages of the webpages improver lifecycle */
   static async nextStage(stage, varNext) {
     let nextStageLoop = true;
-    /* Loop handling the next stage of processing */
     while (nextStageLoop) {
+      if (HDLmUtility.isVscode())
+        console.log(`In HDLmWebpagesImprover.nextStage while loop ${stage}`);
       switch (stage) {
-        /* Get the configs */
         case HDLmWebpagesImproverStageTypes.getConfigs: {
           let configsObj = await HDLmConfig.getConfigs();
           HDLmConfig.addConfigs(configsObj);
-          /* Set either production mode on or off depending on what
-             domain name was used to launch this code. Note that
-             under the debugger, the window location is an empty string. */
           let localMode;
           let windowLocationHostName = window.location.hostname;
-          if (windowLocationHostName != null      &&
+          if (windowLocationHostName != null &&
               windowLocationHostName != undefined &&
               windowLocationHostName.indexOf('t') > 0)
             localMode = false;
@@ -541,56 +601,60 @@ class HDLmWebpagesImprover {
           stage = HDLmWebpagesImproverStageTypes.setTitle;
           break;
         }
-        /* The overall page title is not set */
         case HDLmWebpagesImproverStageTypes.setTitle: {
+          /* The overall page title is intentionally not set */
           stage = HDLmWebpagesImproverStageTypes.checkServerStatus;
           break;
         }
-        /* Check if the server is reachable before doing any
-           additional startup work */
         case HDLmWebpagesImproverStageTypes.checkServerStatus: {
           let serverUp = await HDLmWebpagesImprover.checkServerStatus();
           if (serverUp == false) {
-            HDLmWebpagesImprover.displayErrorMessage('The server is unavailable');
-            /* Stop stage processing if the server cannot be reached */
+            let errorText = 'The server is unavailable';
+            HDLmWebpagesImprover.displayErrorMessage(errorText);
             nextStageLoop = false;
             break;
           }
           stage = HDLmWebpagesImproverStageTypes.showWebpagesUi;
           break;
         }
-        /* Show the initial webpages UI */
         case HDLmWebpagesImproverStageTypes.showWebpagesUi: {
-          let reactRoot = HDLmReactSix.getRootContainer('leftAndRightPage');
-          HDLmReactSix.renderApp(reactRoot, HDLmWebpagesImprover.buildAppProps());
+          HDLmWebpagesImprover.reactRoot = HDLmReactSix.getRootContainer('leftAndRightPage');
+          HDLmWebpagesImprover.renderUi();
           window.focus();
-          stage = HDLmWebpagesImproverStageTypes.visibilityChange;
-          break;
-        }
-        /* Handle visibility changes of the browser. This may happen
-           quite soon or it may take a while. */
-        case HDLmWebpagesImproverStageTypes.visibilityChange: {
-          HDLmWebpagesImprover.visibilityChangeAdd();
-          let visibilityChangePromise = new Promise(function (resolve) {
-            HDLmWebpagesImprover.visibilityChangeResolveFunction = resolve;
-          });
-          visibilityChangePromise.then(function (responseText) {
-            console.log(responseText);
-          });
           stage = HDLmWebpagesImproverStageTypes.beforeUnload;
           break;
         }
-        /* Wait for the user to close the browser. This may happen
-           quite soon or it may take a while. */
         case HDLmWebpagesImproverStageTypes.beforeUnload: {
           HDLmWebpagesImprover.beforeUnloadAdd();
-          let beforeUnloadPromise = new Promise(function (resolve) {
-            HDLmWebpagesImprover.beforeUnloadResolveFunction = resolve;
+          let beforeUnloadResolveFunction;
+          let beforeUnloadPromise = new Promise(function(resolve, reject) {
+            beforeUnloadResolveFunction = resolve;
           });
-          beforeUnloadPromise.then(function (responseText) {
+          HDLmWebpagesImprover.beforeUnloadResolveFunction = beforeUnloadResolveFunction;
+          beforeUnloadPromise.then(function(responseText) {
             console.log(responseText);
+          },
+          function(error) {
+            let errorText = 'Before unload (the promise) was rejected';
+            HDLmUtility.setErrorText(errorText);
           });
-          /* Terminate the next stage loop and terminate the switch */
+          stage = HDLmWebpagesImproverStageTypes.visibilityChange;
+          break;
+        }
+        case HDLmWebpagesImproverStageTypes.visibilityChange: {
+          HDLmWebpagesImprover.visibilityChangeAdd();
+          let visibilityChangeResolveFunction;
+          let visibilityChangePromise = new Promise(function(resolve, reject) {
+            visibilityChangeResolveFunction = resolve;
+          });
+          HDLmWebpagesImprover.visibilityChangeResolveFunction = visibilityChangeResolveFunction;
+          visibilityChangePromise.then(function(responseText) {
+            console.log(responseText);
+          },
+          function(error) {
+            let errorText = 'Visibility change (the promise) was rejected';
+            HDLmUtility.setErrorText(errorText);
+          });
           nextStageLoop = false;
           break;
         }
@@ -601,98 +665,141 @@ class HDLmWebpagesImprover {
       }
     }
   }
-  /* This routine saves one improved webpage in the directory selected
-     by the user. Subfolders are created as needed so that the folder
-     tree matches the website. */
-  static async savePage(rootDirectoryHandle, pageUrl, htmlStr) {
-    let relativePath = HDLmWebpagesImprover.buildSaveRelativePath(new URL(pageUrl).pathname);
-    let pathParts = relativePath.split('/');
-    let fileName = pathParts.pop();
-    let targetDirectoryHandle = await HDLmWebpagesImprover.getDirectoryHandleForPath(rootDirectoryHandle, pathParts);
-    let fileHandle = await targetDirectoryHandle.getFileHandle(fileName, { create: true });
-    let writableHandle = await fileHandle.createWritable();
-    await writableHandle.write(htmlStr);
-    await writableHandle.close();
+  /* Prompt the user for the directory used to save files. A null value is
+     returned if the user does not pick a directory or if the browser does
+     not support directory selection. */
+  static async pickDirectory() {
+    try {
+      return await window.showDirectoryPicker({ 'mode': 'readwrite', 'startIn': 'documents' });
+    }
+    catch (errorObj) {
+      if (errorObj.name != 'AbortError') {
+        console.error(errorObj);
+        HDLmWebpagesImprover.displayErrorMessage('Unable to select a directory: ' + errorObj.message);
+      }
+      return null;
+    }
   }
-  /* This routine determines if the program should run. The window location
-     path name is passed to this routine. A boolean is returned to the caller. */
+  /* Render the React UI into the active root container */
+  static renderUi() {
+    if (HDLmWebpagesImprover.reactRoot == null)
+      return;
+    let uiElement = HDLmWebpagesImprover.buildUiElement();
+    HDLmReactSix.renderReact(HDLmWebpagesImprover.reactRoot, uiElement);
+  }
+  /* Reset all of the progress information */
+  static resetProgress() {
+    HDLmWebpagesImprover.currentNumber = 0;
+    HDLmWebpagesImprover.improveStarted = false;
+    HDLmWebpagesImprover.processDurations = [];
+    HDLmWebpagesImprover.processedCount = 0;
+    HDLmWebpagesImprover.processStartMillis = 0;
+    HDLmWebpagesImprover.processing = false;
+    HDLmWebpagesImprover.totalCount = 0;
+  }
+  /* Write a string to a file inside a directory handle. A null value is
+     returned if the write worked. Otherwise an error message is returned. */
+  static async saveFileToDirectory(directoryHandle, fileName, fileContent) {
+    try {
+      let fileHandle = await directoryHandle.getFileHandle(fileName, { 'create': true });
+      let writable = await fileHandle.createWritable();
+      await writable.write(fileContent);
+      await writable.close();
+      return null;
+    }
+    catch (errorObj) {
+      console.error(errorObj);
+      return 'An error occurred while saving ' + fileName + ': ' + errorObj.message;
+    }
+  }
+  /* Save one improved webpage in the directory selected by the user.
+     Subfolders are created as needed so that the folder tree matches the
+     website. A null value is returned if the save worked. Otherwise an
+     error message is returned. */
+  static async savePage(rootDirectoryHandle, pageUrl, htmlStr) {
+    try {
+      let relativePath = HDLmWebpagesImprover.buildSaveRelativePath(new URL(pageUrl).pathname);
+      let pathParts = relativePath.split('/');
+      let fileName = pathParts.pop();
+      let targetDirectoryHandle = await HDLmWebpagesImprover.getDirectoryHandleForPath(rootDirectoryHandle, pathParts);
+      return await HDLmWebpagesImprover.saveFileToDirectory(targetDirectoryHandle, fileName, htmlStr);
+    }
+    catch (errorObj) {
+      console.error(errorObj);
+      return 'An error occurred while saving ' + pageUrl + ': ' + errorObj.message;
+    }
+  }
+  /* Determine whether HDLmWebpagesImprover should run for the given pathname */
   static shouldProgramRun(pathName) {
-    let lowerPathName = pathName.toLowerCase();
-    if (lowerPathName.endsWith('index.html'))
+    if (typeof(pathName) != 'string')
+      return false;
+    let lowerPath = pathName.toLowerCase();
+    if (lowerPath.endsWith('index.html'))
       return true;
-    if (lowerPathName.includes('/webpagesimprover'))
+    if (lowerPath.includes('/webpagesimprover'))
       return true;
     return false;
   }
-  /* This routine adds a routine that is called when the progress
-     information changes. The routine that removes the added routine
-     is returned to the caller. */
-  static subscribeProgress(listenerFunction) {
-    HDLmWebpagesImprover.progressListeners.push(listenerFunction);
-    return function () {
-      HDLmWebpagesImprover.progressListeners = HDLmWebpagesImprover.progressListeners.filter(function (oneListener) {
-        return oneListener != listenerFunction;
-      });
-    };
-  }
-  /* This routine updates the progress information. The changes passed
-     to this routine are merged into the progress information and the
-     fraction is guessed again. A new object is built each time so that
-     React notices the change. All of the listeners are then told. */
-  static updateProgress(changesObj) {
-    let newInfo = Object.assign({}, HDLmWebpagesImprover.progressInfo, changesObj);
-    newInfo['fraction'] = HDLmWebpagesImprover.getProgressFraction(newInfo);
-    HDLmWebpagesImprover.progressInfo = newInfo;
-    for (let oneListener of HDLmWebpagesImprover.progressListeners)
-      oneListener(newInfo);
-  }
-  /* This routine checks a URL as much as possible. A protocol is added if
-     the URL does not have one. An array is returned to the caller. The first
-     entry is an error message (or an empty string). The second entry is the
-     URL (with a protocol) if the URL is valid. */
-  static validateUrl(urlText) {
-    let urlStr = typeof(urlText) == 'string' ? urlText.trim() : '';
-    if (urlStr == '')
-      return ['The URL is empty', null];
-    if (/\s/.test(urlStr))
-      return ['The URL contains a blank', null];
-    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(urlStr))
-      urlStr = 'https://' + urlStr;
-    let urlObj;
+  /* Store a webpage rule for the improved HTML if the create rules checkbox
+     is checked. The checkbox works even if no URL was entered. */
+  static storeRule(pageUrl, webpageStr) {
+    if (!HDLmWebpagesImprover.createRuleChecked)
+      return;
     try {
-      urlObj = new URL(urlStr);
+      HDLmHtml.storeWebpageRule({
+        'urlStr': pageUrl,
+        'webpageStr': webpageStr
+      });
     }
     catch (errorObj) {
-      return [errorObj.message, null];
+      console.error(errorObj);
+    }
+  }
+  /* Validate and normalize a user-entered URL string. A protocol is added if
+     the URL has none. An array of a URL and an error message is returned. */
+  static validateAndNormalizeUrl(rawUrl) {
+    if (typeof(rawUrl) != 'string')
+      return [null, 'The entered URL is not a string'];
+    let trimmedUrl = rawUrl.trim();
+    if (trimmedUrl == '')
+      return [null, 'Please enter a URL'];
+    if (/\s/.test(trimmedUrl))
+      return [null, 'The URL contains a blank'];
+    let candidateUrl = trimmedUrl;
+    if (candidateUrl.startsWith('//'))
+      candidateUrl = 'https:' + candidateUrl;
+    else if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidateUrl))
+      candidateUrl = 'https://' + candidateUrl;
+    let urlObj = null;
+    try {
+      urlObj = new URL(candidateUrl);
+    }
+    catch (errorObj) {
+      return [null, 'Invalid URL: ' + errorObj.message];
     }
     if (urlObj.protocol != 'http:' && urlObj.protocol != 'https:')
-      return ['The protocol must be http or https', null];
+      return [null, 'Invalid URL protocol: ' + urlObj.protocol];
     let hostName = urlObj.hostname;
-    if (hostName == '')
-      return ['The host name is missing', null];
-    /* A host name must be localhost, an IPv6 address, or have a valid domain name */
+    if (hostName == null || hostName == '')
+      return [null, 'Invalid URL host name'];
     if (hostName != 'localhost' && !hostName.startsWith('[')) {
       if (!hostName.includes('.'))
-        return ['The host name is not a domain name', null];
+        return [null, 'Invalid URL host name: ' + hostName];
       for (let label of hostName.split('.')) {
         if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i.test(label))
-          return ['The host name is not valid', null];
+          return [null, 'Invalid URL host name: ' + hostName];
       }
     }
     urlObj.hash = '';
-    return ['', urlObj.href];
+    return [urlObj.href, null];
   }
-  /* This routine when called, adds an event listener to the window
-     object. The event listener is used to detect when the user
-     changes the visibility of the browser. */
+  /* Add a visibilitychange event listener to the window */
   static visibilityChangeAdd() {
     window.addEventListener('visibilitychange', (event) => {
       HDLmWebpagesImprover.visibilityChangeDone(event);
     });
   }
-  /* This routine is called when the user changes the visibility of the
-     browser. The routine is used to resolve the promise that was created
-     before the user changed the visibility of the browser. */
+  /* Handle visibilitychange events */
   static visibilityChangeDone(event) {
     if (document.visibilityState == 'hidden')
       HDLmWebpagesImprover.visibilityChangeHiddenCount++;
@@ -705,3 +812,23 @@ class HDLmWebpagesImprover {
       HDLmWebpagesImprover.visibilityChangeResolveFunction('The visibility of the browser was hidden');
   }
 }
+HDLmWebpagesImprover.beforeUnloadResolveFunction = null;
+HDLmWebpagesImprover.createRuleChecked = false;
+HDLmWebpagesImprover.currentNumber = 0;
+HDLmWebpagesImprover.enteredUrlText = '';
+HDLmWebpagesImprover.improveStarted = false;
+HDLmWebpagesImprover.isFetchingUrl = false;
+HDLmWebpagesImprover.isImproving = false;
+HDLmWebpagesImprover.originalHtml = null;
+HDLmWebpagesImprover.originalUrl = '';
+HDLmWebpagesImprover.processDurations = [];
+HDLmWebpagesImprover.processedCount = 0;
+HDLmWebpagesImprover.processStartMillis = 0;
+HDLmWebpagesImprover.processing = false;
+HDLmWebpagesImprover.reactRoot = null;
+HDLmWebpagesImprover.suggestionText = '';
+HDLmWebpagesImprover.totalCount = 0;
+HDLmWebpagesImprover.urlValid = false;
+HDLmWebpagesImprover.visibilityChangeHiddenCount = 0;
+HDLmWebpagesImprover.visibilityChangeResolveFunction = null;
+HDLmWebpagesImprover.visibilityChangeVisibleCount = 0;

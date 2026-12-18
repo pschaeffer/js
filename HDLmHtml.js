@@ -1839,8 +1839,11 @@ class HDLmHtml {
      The caller may pass a directory handle (previously selected by the
      user). If a directory handle is passed, the user is not prompted 
      again. The HTML is saved directly in the directory using the 
-     suggested filename. */
-  static async saveHtml(suggestedNamePrefix, htmlStr, directoryHandle = null) {
+     suggested filename. 
+     
+     The caller may also ask that the passed name be used as the complete
+     filename. In this case, no date and time are added to the name. */
+  static async saveHtml(suggestedNamePrefix, htmlStr, directoryHandle = null, useExactName = false) {
     if (htmlStr == null) 
       return 'No HTML to save'; 
     /* Build a suggested filename using the current local date and time */
@@ -1852,6 +1855,8 @@ class HDLmHtml {
                   now.getMinutes().toString().padStart(2, '0') +
                   now.getSeconds().toString().padStart(2, '0');
     let suggestedName = suggestedNamePrefix + '-' + dateStr + '.html';
+    if (useExactName)
+      suggestedName = suggestedNamePrefix;
     /* Use the File System Access API to save the file */
     try { 
       let fileHandle;

@@ -71,9 +71,9 @@ class HDLmMain {
         HDLmAssert(false, errorText);
       } 
     }
-    console.log('In HDLmMain.handleInitialization'); 
-    console.log(window.location.href);
-    console.log(navigator.userAgent);
+    /* console.log('In HDLmMain.handleInitialization'); */
+    /* console.log(window.location.href); */
+    /* console.log(navigator.userAgent); */
     /* let windowLocationPathName = window.location.pathname; */
     /* console.log('window.location.pathname', windowLocationPathName); */
     /* This routine may been invoked to build rules or it may have 
@@ -90,18 +90,20 @@ class HDLmMain {
         HDLmIndexOne.main();  
       if (1 == 2)
         HDLmManageRules.main();  
-      if (1 == 2)
-        HDLmWebAiiImprover.main();
+      if (1 == 1)
+        HDLmWebAiImprover.main();
       if (1 == 2)
         HDLmWebMcpAdder.main();
       if (1 == 2)
         HDLmWebpageImprover.main();
-      if (1 == 1)
+      if (1 == 2)
         HDLmWebpageImpsImprover.main();
       if (1 == 2)
         HDLmWebpagesImprover.main(); 
       if (1 == 2)
         HDLmWebsiteImprover.main();
+      if (1 == 2)
+        HDLmWebsiteOffersAdder.main();
     } 
     /* Not running under VSCode. Just run all of the standard
        routines. In practice, only one will actually do anything. 
@@ -111,7 +113,7 @@ class HDLmMain {
       HDLmBuildRules.main();
       HDLmIndexOne.main();   
       HDLmManageRules.main();
-      HDLmWebAiiImprover.main();
+      HDLmWebAiImprover.main();
       HDLmWebMcpAdder.main();
       HDLmWebpageImprover.main();
       HDLmWebpageImpsImprover.main();

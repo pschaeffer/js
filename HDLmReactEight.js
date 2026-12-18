@@ -7,28 +7,20 @@
  * @author Peter
  */
 "use strict";
-/* The HDLmReactEight class is not used to create any objects.
-   However, it does contain the code for creating and using React
-   for the webpage improvements improver. No React code outside of 
-   this class is used by the webpage improvements improver. */ 
-class HDLmReactEight {    
-  /* Build a React break element and return the React 
-     break element to the caller */
+/* The HDLmReactEight class is not used to create any objects. It contains
+   all of the React code used by the webpage improvements improver
+   (HDLmWebpageImpsImprover). No hooks are used. The caller keeps all of
+   the state and renders again (using renderReact) when the state changes. */
+class HDLmReactEight {
+  /* Build a React break element */
   static buildBreakElement() {
-    let breakElement = React.createElement('br', null); 
-    return breakElement;
+    return React.createElement('br', null);
   }
-  /* Build a React button element using values passed by the caller 
-     and return the React button element to the caller. A disabled 
-     button is grayed out and does nothing when it is clicked. */
-  static buildButtonElement(idValue, 
-                            buttonText, 
-                            buttonRoutine, 
-                            disabledValue, 
-                            titleText) {
+  /* Build a React button element. A disabled button is grayed out. */
+  static buildButtonElement(idValue, buttonText, onClickFunction, disabledValue, titleText) {
     let buttonStyle = {
       'borderRadius': '25px',
-      'margin': '2px 1px',
+      'margin': '2px 6px 2px 0px',
       'padding': '10px 20px',
       'backgroundColor': disabledValue ? '#cccccc' : '#007bff',
       'color': disabledValue ? '#666666' : 'white',
@@ -38,369 +30,311 @@ class HDLmReactEight {
     let propsValue = {
       'id': idValue,
       'type': 'button',
-      'onClick': buttonRoutine,
+      'onClick': onClickFunction,
       'disabled': disabledValue,
-      'style': buttonStyle,
-      'title': titleText
+      'title': titleText,
+      'style': buttonStyle
     };
-    let buttonElement = React.createElement('button', propsValue, buttonText);
-    return buttonElement;
+    return React.createElement('button', propsValue, buttonText);
   }
-  /* Build a row of React buttons. The buttons are passed by the 
-     caller. The buttons are spaced down from the element above 
-     them. The row element is returned to the caller. */
-  static buildButtonsRowElement(buttonElements) {
-    let rowStyle = {
-      'display': 'flex',
-      'flexWrap': 'wrap',
-      'marginTop': '16px'
-    };
-    let rowElement = HDLmReactEight.putElementsInDiv({ 'style': rowStyle }, buttonElements);
-    return rowElement;
-  }
-  /* Build a React checkbox element with a label. The checkbox is 
-     controlled by the checked value passed by the caller. The 
-     element is returned to the caller. */
-  static buildCheckboxWLabel(idValue, 
-                             labelText, 
-                             checkedValue, 
-                             onChangeFunction, 
-                             titleText) {
-    let checkboxProps = {
+  /* Build a React checkbox element with a label. The checkbox is uncontrolled
+     so the browser maintains its checked state regardless of URL entry. */
+  static buildCheckboxElement(idValue, labelText, onChangeFunction, titleText) {
+    let inputProps = {
       'type': 'checkbox',
       'id': idValue,
-      'checked': checkedValue,
-      'onChange': onChangeFunction
-    };
-    let checkboxElement = React.createElement('input', checkboxProps);
-    let labelProps = {
-      'htmlFor': idValue,
-      'title': titleText
-    };
-    let labelElement = React.createElement('label', labelProps, labelText);
-    let divStyle = { 'marginTop': '16px' };
-    let divElement = HDLmReactEight.putElementsInDiv({ 'style': divStyle },
-                                                     [checkboxElement, labelElement]);
-    return divElement;
-  }
-  /* Build the React table that shows the list of improvements. 
-     If the list is empty (or does not exist), a short message 
-     is built instead of the table. The handlers object has one
-     function for each kind of event. Each function is passed the 
-     zero-based index of the improvement. The element is returned
-     to the caller. */
-  static buildImprovementsElement(improvementsArray, labelsObj, handlersObj) {
-    let marginStyle = { 'marginTop': '16px' };
-    if (improvementsArray == null || improvementsArray.length == 0) {
-      let messageElement = React.createElement('div', 
-                                               { 'style': marginStyle }, 
-                                               labelsObj['noImprovements']);
-      return messageElement;
-    }
-    /* The 'Yes', 'Not', and 'wanted' labels share the same font 
-       properties. The 'wanted' label is always bold. */
-    let labelFontStyle = {
-      'fontFamily': 'inherit',
-      'fontSize': 'inherit',
-      'fontStyle': 'normal',
-      'fontWeight': 'bold',
-      'textAlign': 'center',
-      'padding': '2px 8px'
-    };
-    let yesStyle = Object.assign({}, labelFontStyle, { 'borderBottom': 'none' });
-    let notStyle = Object.assign({}, labelFontStyle, { 'borderBottom': 'none' });
-    let wantedStyle = Object.assign({}, labelFontStyle, { 'borderTop': 'none' });
-    let deleteStyle = Object.assign({}, labelFontStyle, { 'verticalAlign': 'bottom' });
-    let improvementStyle = Object.assign({}, labelFontStyle, {
-      'textAlign': 'left',
-      'verticalAlign': 'bottom'
-    });
-    /* The 'Yes' and 'Not' labels are followed by 'wanted'. No 
-       line is drawn between them. The 'Delete' and 'Improvement'
-       labels span both header rows and sit on top of the buttons 
-       and the improvement text. */
-    let yesElement = React.createElement('th', { 'style': yesStyle }, labelsObj['yes']);
-    let notElement = React.createElement('th', { 'style': notStyle }, labelsObj['not']);
-    let deleteElement = React.createElement('th', 
-                                            { 'rowSpan': 2, 'style': deleteStyle }, 
-                                            labelsObj['delete']);
-    let improvementElement = React.createElement('th', 
-                                                 { 'rowSpan': 2, 'style': improvementStyle }, 
-                                                 labelsObj['improvement']);
-    let wantedElement = React.createElement('th', 
-                                            { 'colSpan': 2, 'style': wantedStyle }, 
-                                            labelsObj['wanted']);
-    let headerRowOneElement = React.createElement('tr', 
-                                                  null, 
-                                                  yesElement, 
-                                                  notElement, 
-                                                  deleteElement, 
-                                                  improvementElement);
-    let headerRowTwoElement = React.createElement('tr', null, wantedElement);
-    let headElement = React.createElement('thead', null, headerRowOneElement, headerRowTwoElement);
-    let rowElements = [];
-    let index = 0;
-    while (index < improvementsArray.length) {
-      let rowElement = HDLmReactEight.buildImprovementRowElement(improvementsArray[index], 
-                                                                 index, 
-                                                                 labelsObj, 
-                                                                 handlersObj);
-      rowElements.push(rowElement);
-      index++;
-    }
-    let bodyElement = React.createElement('tbody', null, ...rowElements);
-    let tableStyle = {
-      'borderCollapse': 'collapse',
-      'border': '1px solid #999999',
-      'marginTop': '16px'
-    };
-    let tableElement = React.createElement('table', 
-                                           { 'style': tableStyle }, 
-                                           headElement, 
-                                           bodyElement);
-    return tableElement;
-  }
-  /* Build one table row for one improvement. The row has three 
-     radio buttons ('Yes', 'Not', and 'Delete') and the 'What' and 
-     'Why' values. The hash value is never displayed. The row element
-     is returned to the caller. */
-  static buildImprovementRowElement(improvementObj, index, labelsObj, handlersObj) {
-    let cellStyle = {
-      'border': '1px solid #cccccc',
-      'padding': '4px 8px',
-      'textAlign': 'center'
-    };
-    let textCellStyle = Object.assign({}, cellStyle, {
-      'textAlign': 'left',
-      'cursor': 'pointer'
-    });
-    let wantedValue = improvementObj['Wanted'];
-    let groupName = 'wanted' + index + '-' + improvementObj['Created'];
-    /* The 'Delete' radio button is never checked. Clicking on it 
-       deletes the improvement immediately. */
-    let yesElement = HDLmReactEight.buildRadioElement(groupName, 
-                                                      wantedValue == true, 
-                                                      function() { handlersObj['wantedYes'](index, improvementObj); },
-                                                      labelsObj['yes']);
-    let notElement = HDLmReactEight.buildRadioElement(groupName, 
-                                                      wantedValue == false, 
-                                                      function() { handlersObj['wantedNot'](index, improvementObj); },
-                                                      labelsObj['not']);
-    let deleteRadioElement = HDLmReactEight.buildRadioElement(groupName, 
-                                                              false, 
-                                                              function() { handlersObj['delete'](index, improvementObj); },
-                                                              labelsObj['delete']);
-    let whatElement = React.createElement('div', 
-                                          null, 
-                                          'What: ' + improvementObj['What']);
-    let whyElement = React.createElement('div', 
-                                         null, 
-                                         'Why: ' + improvementObj['Why']);
-    let yesCellElement = React.createElement('td', { 'style': cellStyle }, yesElement);
-    let notCellElement = React.createElement('td', { 'style': cellStyle }, notElement);
-    let deleteCellElement = React.createElement('td', { 'style': cellStyle }, deleteRadioElement);
-    let textCellElement = React.createElement('td', 
-                                              {
-                                                'style': textCellStyle,
-                                                'onClick': function() { handlersObj['click'](index, improvementObj); }
-                                              }, 
-                                              whatElement, 
-                                              whyElement);
-    let rowProps = {
-      'key': index + ':' + improvementObj['Hash'] + ':' + improvementObj['Created'],
-      'tabIndex': 0,
-      'onKeyDown': function(event) { handlersObj['keyDown'](event, index, improvementObj); }
-    };
-    let rowElement = React.createElement('tr', 
-                                         rowProps, 
-                                         yesCellElement, 
-                                         notCellElement, 
-                                         deleteCellElement, 
-                                         textCellElement);
-    return rowElement;
-  }
-  /* Build a React single-line input element with a label on top 
-     of it. The label is immediately above the input element. No
-     space is placed between the label and the input element. 
-     The element is returned to the caller. */
-  static buildInputWLabel(idValue, 
-                          labelText, 
-                          onChangeFunction, 
-                          onKeyDownFunction, 
-                          titleText, 
-                          focusValue) {
-    let labelStyle = {
-      'display': 'block',
-      'margin': '0px',
-      'padding': '0px'
-    };
-    let labelProps = {
-      'htmlFor': idValue,
-      'style': labelStyle,
-      'title': titleText
-    };
-    let labelElement = React.createElement('label', labelProps, labelText);
-    let inputStyle = {
-      'display': 'block',
-      'margin': '0px',
-      'width': '480px',
-      'maxWidth': '100%'
-    };
-    let inputProps = {
-      'type': 'text',
-      'id': idValue,
-      'autoFocus': focusValue,
-      'defaultValue': '',
+      'defaultChecked': false,
       'onChange': onChangeFunction,
-      'onKeyDown': onKeyDownFunction,
-      'style': inputStyle,
       'title': titleText
     };
     let inputElement = React.createElement('input', inputProps);
-    let divElement = HDLmReactEight.putElementsInDiv(null, [labelElement, inputElement]);
-    return divElement;
-  }
-  /* Build a React progress bar with some text on top of it. The 
-     fraction (between 0.0 and 1.0) is passed by the caller. The 
-     count text is shown below the progress bar. A null count text 
-     means that no text is shown below the progress bar. The element 
-     is returned to the caller. */
-  static buildProgressElement(labelText, fractionValue, countText, titleText) {
-    let labelProps = {
-      'htmlFor': 'improvementsProgress',
-      'title': titleText
-    };
-    let labelElement = React.createElement('label', labelProps, labelText);
-    let progressStyle = {
-      'display': 'block',
-      'width': '480px',
-      'maxWidth': '100%'
-    };
-    let progressProps = {
-      'id': 'improvementsProgress',
-      'max': 1,
-      'value': Math.min(1, Math.max(0, fractionValue)),
-      'style': progressStyle,
-      'title': titleText
-    };
-    let progressElement = React.createElement('progress', progressProps);
-    let countElement = null;
-    if (countText != null)
-      countElement = React.createElement('div', null, countText);
-    let divStyle = { 'marginTop': '16px' };
-    let divElement = HDLmReactEight.putElementsInDiv({ 'style': divStyle },
-                                                     [labelElement, progressElement, countElement]);
-    return divElement;
-  }
-  /* Build a React radio button element and return it to the caller.
-     The radio button is controlled by the checked value. */
-  static buildRadioElement(groupName, checkedValue, onChangeFunction, ariaLabel) {
-    let radioProps = {
-      'type': 'radio',
-      'name': groupName,
-      'checked': checkedValue,
-      'onChange': onChangeFunction,
-      'aria-label': ariaLabel
-    };
-    let radioElement = React.createElement('input', radioProps);
-    return radioElement;
-  }
-  /* Build a standard React spinner element. The spinner is built
-     from a div that is styled as a spinning circle. The spinner 
-     is left-aligned. The element is returned to the caller. */
-  static buildSpinnerElement() {
-    let cssLines = [
-      '@keyframes HDLmSpin {',
-      '  0% { transform: rotate(0deg); }',
-      '  100% { transform: rotate(360deg); }',
-      '}',
-      '.HDLmSpinner {',
-      '  border: 6px solid #f3f3f3;',
-      '  border-top: 6px solid #007bff;',
-      '  border-radius: 50%;',
-      '  width: 36px;',
-      '  height: 36px;',
-      '  animation: HDLmSpin 1s linear infinite;',
-      '}'
-    ];
-    let styleElement = React.createElement('style', null, cssLines.join('\n'));
-    let spinnerProps = {
-      'className': 'HDLmSpinner',
-      'role': 'status',
-      'aria-label': 'Working'
-    };
-    let spinnerElement = React.createElement('div', spinnerProps);
-    let wrapperStyle = {
-      'marginTop': '16px',
-      'textAlign': 'left'
-    };
-    let wrapperElement = HDLmReactEight.putElementsInDiv({ 'style': wrapperStyle },
-                                                         [styleElement, spinnerElement]);
-    return wrapperElement;
-  }
-  /* Build a React text element using values passed by
-     the caller and return the React text element to 
-     the caller */
-  static buildTextElement(tagValue, propsValue, textString) {
-    let textElement = React.createElement(tagValue, propsValue, textString); 
-    return textElement;
-  }
-  /* Build a React multi-line text area element with a label on top
-     of it. The element is spaced down from the element above it. 
-     The element is returned to the caller. */
-  static buildTextAreaWLabel(idValue, 
-                             labelText, 
-                             placeHolderText, 
-                             onChangeFunction, 
-                             numberOfRows, 
-                             numberOfCols, 
-                             titleText) {
     let labelProps = {
       'htmlFor': idValue,
       'title': titleText
     };
     let labelElement = React.createElement('label', labelProps, labelText);
-    let breakElement = HDLmReactEight.buildBreakElement();
-    let textAreaProps = {
+    return React.createElement('div', null, inputElement, labelElement);
+  }
+  /* Build a React heading element */
+  static buildHeadingElement(tagValue, headingText) {
+    return React.createElement(tagValue, null, headingText);
+  }
+  /* Build a React element that displays the list of improvements as one
+     matrix of rows and columns. */
+  static buildImprovementsElement(improvementsArray, handlersObj) {
+    let headerStyle = {
+      'fontFamily': 'inherit',
+      'fontSize': '1em',
+      'fontWeight': 'bold',
+      'padding': '4px 8px 0px 8px',
+      'textAlign': 'center',
+      'borderTop': '1px solid #888888',
+      'borderBottom': 'none',
+      'borderLeft': '1px solid #888888',
+      'borderRight': '1px solid #888888'
+    };
+    let headerLeftStyle = {
+      'fontFamily': 'inherit',
+      'fontSize': '1em',
+      'fontWeight': 'bold',
+      'padding': '4px 8px 0px 8px',
+      'textAlign': 'left',
+      'borderTop': '1px solid #888888',
+      'borderBottom': 'none',
+      'borderLeft': '1px solid #888888',
+      'borderRight': '1px solid #888888'
+    };
+    let wantedStyle = {
+      'fontFamily': 'inherit',
+      'fontSize': '1em',
+      'fontWeight': 'bold',
+      'padding': '0px 8px 4px 8px',
+      'textAlign': 'center',
+      'borderTop': 'none',
+      'borderBottom': '1px solid #888888',
+      'borderLeft': '1px solid #888888',
+      'borderRight': '1px solid #888888'
+    };
+    let wantedLeftStyle = {
+      'fontFamily': 'inherit',
+      'fontSize': '1em',
+      'fontWeight': 'bold',
+      'padding': '0px 8px 4px 8px',
+      'textAlign': 'left',
+      'borderTop': 'none',
+      'borderBottom': '1px solid #888888',
+      'borderLeft': '1px solid #888888',
+      'borderRight': '1px solid #888888'
+    };
+    let headerRowOne = React.createElement('tr',
+                                           null,
+                                           React.createElement('th', { 'style': headerStyle }, 'Yes'),
+                                           React.createElement('th', { 'style': headerStyle }, 'Not'),
+                                           React.createElement('th', { 'style': headerStyle }, 'Delete'),
+                                           React.createElement('th', { 'style': headerLeftStyle }, 'Improvement'));
+    let headerRowTwo = React.createElement('tr',
+                                           null,
+                                           React.createElement('th', { 'style': wantedStyle }, 'wanted'),
+                                           React.createElement('th', { 'style': wantedStyle }, 'wanted'),
+                                           React.createElement('th', { 'style': wantedStyle }, null),
+                                           React.createElement('th', { 'style': wantedLeftStyle }, null));
+    let headElement = React.createElement('thead', null, headerRowOne, headerRowTwo);
+    let radioCellStyle = {
+      'border': '1px solid #888888',
+      'padding': '4px 8px',
+      'textAlign': 'center',
+      'verticalAlign': 'top'
+    };
+    let textCellStyle = {
+      'border': '1px solid #888888',
+      'padding': '4px 8px',
+      'textAlign': 'left',
+      'verticalAlign': 'top',
+      'cursor': 'pointer'
+    };
+    let textLineStyle = {
+      'textAlign': 'left'
+    };
+    let rowElements = [];
+    for (let i = 0; i < improvementsArray.length; i++) {
+      let rowIndex = i;
+      let improvementObj = improvementsArray[rowIndex];
+      let rowKey = rowIndex + '|' + (improvementObj['Hash'] || '') + '|' + (improvementObj['Created'] || '');
+      let wantedValue = improvementObj['Wanted'];
+      let radioGroupName = 'wanted|' + rowKey;
+      let yesProps = {
+        'type': 'radio',
+        'name': radioGroupName,
+        'checked': wantedValue === true,
+        'onChange': function() { handlersObj.onWanted(rowIndex, true); },
+        'title': 'Yes'
+      };
+      let notProps = {
+        'type': 'radio',
+        'name': radioGroupName,
+        'checked': wantedValue === false,
+        'onChange': function() { handlersObj.onWanted(rowIndex, false); },
+        'title': 'Not'
+      };
+      let deleteProps = {
+        'type': 'radio',
+        'name': radioGroupName,
+        'checked': false,
+        'onChange': function() {},
+        'onClick': function(event) {
+          event.stopPropagation();
+          handlersObj.onDelete(rowIndex);
+        },
+        'title': 'Delete'
+      };
+      let textCellProps = {
+        'style': textCellStyle,
+        'onClick': function() { handlersObj.onClick(improvementObj); }
+      };
+      let whatElement = React.createElement('div', { 'style': textLineStyle }, 'What: ' + improvementObj['What']);
+      let whyElement = React.createElement('div', { 'style': textLineStyle }, 'Why: ' + improvementObj['Why']);
+      let rowProps = {
+        'key': rowKey,
+        'tabIndex': 0,
+        'onKeyDown': function(event) { handlersObj.onKeyDown(event, rowIndex); }
+      };
+      let rowElement = React.createElement('tr',
+                                           rowProps,
+                                           React.createElement('td', { 'style': radioCellStyle }, React.createElement('input', yesProps)),
+                                           React.createElement('td', { 'style': radioCellStyle }, React.createElement('input', notProps)),
+                                           React.createElement('td', { 'style': radioCellStyle }, React.createElement('input', deleteProps)),
+                                           React.createElement('td', textCellProps, whatElement, whyElement));
+      rowElements.push(rowElement);
+    }
+    let bodyElement = React.createElement('tbody', null, ...rowElements);
+    let tableStyle = {
+      'border': '1px solid #888888',
+      'borderCollapse': 'collapse'
+    };
+    return React.createElement('table', { 'style': tableStyle }, headElement, bodyElement);
+  }
+  /* Build a React single-line input element */
+  static buildInputElement(idValue, initialValue, onChangeFunction, onKeyDownFunction, titleText, autoFocusValue) {
+    let inputStyle = {
+      'display': 'block',
+      'margin': '0px'
+    };
+    let propsValue = {
+      'type': 'text',
+      'id': idValue,
+      'size': 80,
+      'autoFocus': autoFocusValue,
+      'autoComplete': 'off',
+      'spellCheck': false,
+      'defaultValue': initialValue,
+      'onChange': onChangeFunction,
+      'onKeyDown': onKeyDownFunction,
+      'title': titleText,
+      'style': inputStyle
+    };
+    return React.createElement('input', propsValue);
+  }
+  /* Build a React label element shown on top of its input with no vertical gap */
+  static buildLabelElement(forValue, labelText, titleText) {
+    let labelStyle = {
+      'display': 'block',
+      'margin': '0px',
+      'fontWeight': 'bold'
+    };
+    let propsValue = {
+      'htmlFor': forValue,
+      'title': titleText,
+      'style': labelStyle
+    };
+    return React.createElement('label', propsValue, labelText);
+  }
+  /* Build a React progress bar with some text on top of it. The fraction
+     passed by the caller (zero to one) controls how much of the bar is filled. */
+  static buildProgressElement(idValue, labelText, fractionValue) {
+    let fractionNum = Number(fractionValue);
+    if (!Number.isFinite(fractionNum) || fractionNum < 0)
+      fractionNum = 0;
+    if (fractionNum > 1)
+      fractionNum = 1;
+    let percentValue = fractionNum * 100;
+    let labelStyle = {
+      'display': 'block',
+      'margin': '0px',
+      'fontWeight': 'bold'
+    };
+    let barStyle = {
+      'width': '400px',
+      'height': '16px',
+      'border': '1px solid #888888',
+      'borderRadius': '8px',
+      'backgroundColor': '#eeeeee',
+      'overflow': 'hidden'
+    };
+    let fillStyle = {
+      'width': percentValue + '%',
+      'height': '100%',
+      'backgroundColor': '#007bff'
+    };
+    let barProps = {
+      'id': idValue,
+      'role': 'progressbar',
+      'aria-label': labelText,
+      'aria-valuemin': 0,
+      'aria-valuemax': 100,
+      'aria-valuenow': Math.round(percentValue),
+      'style': barStyle
+    };
+    let labelElement = React.createElement('div', { 'style': labelStyle }, labelText);
+    let fillElement = React.createElement('div', { 'style': fillStyle });
+    let barElement = React.createElement('div', barProps, fillElement);
+    return React.createElement('div', null, labelElement, barElement);
+  }
+  /* Build a left-aligned spinner element that rotates continuously */
+  static buildSpinnerElement(idValue) {
+    let cssText = '@keyframes HDLmReactEightSpin { ' +
+                  'from { transform: rotate(0deg); } ' +
+                  'to { transform: rotate(360deg); } }';
+    let styleElement = React.createElement('style', null, cssText);
+    let spinnerStyle = {
+      'width': '32px',
+      'height': '32px',
+      'border': '4px solid #cccccc',
+      'borderTopColor': '#007bff',
+      'borderRadius': '50%',
+      'animation': 'HDLmReactEightSpin 1s linear infinite'
+    };
+    let spinnerProps = {
+      'id': idValue,
+      'role': 'status',
+      'aria-label': 'Working',
+      'style': spinnerStyle
+    };
+    let spinnerElement = React.createElement('div', spinnerProps);
+    let containerStyle = {
+      'textAlign': 'left'
+    };
+    return React.createElement('div', { 'style': containerStyle }, styleElement, spinnerElement);
+  }
+  /* Build a React multi-line text area element */
+  static buildTextAreaElement(idValue, initialValue, placeholderText, onChangeFunction, numberOfRows, numberOfCols, titleText) {
+    let textAreaStyle = {
+      'display': 'block',
+      'margin': '0px'
+    };
+    let propsValue = {
       'id': idValue,
       'rows': numberOfRows,
       'cols': numberOfCols,
-      'defaultValue': '',
-      'placeholder': placeHolderText,
+      'placeholder': placeholderText,
+      'defaultValue': initialValue,
       'onChange': onChangeFunction,
-      'title': titleText
+      'title': titleText,
+      'style': textAreaStyle
     };
-    let textAreaElement = React.createElement('textarea', textAreaProps);
-    let divStyle = { 'marginTop': '16px' };
-    let divElement = HDLmReactEight.putElementsInDiv({ 'style': divStyle },
-                                                     [labelElement, breakElement, textAreaElement]);
-    return divElement;
+    return React.createElement('textarea', propsValue);
   }
-  /* This function gets and returns the React root for the DOM 
-     element where the React elements should be rendered. */
+  /* Build a React text element */
+  static buildTextElement(tagValue, propsValue, textString) {
+    return React.createElement(tagValue, propsValue, textString);
+  }
+  /* Get and return the React root container for a DOM element ID */
   static getRootContainer(idValue) {
-    const container = document.getElementById(idValue);
-    const root = ReactDOM.createRoot(container);
-    return root;
+    let container = document.getElementById(idValue);
+    return ReactDOM.createRoot(container);
   }
-  /* This function puts one or more React elements in a div. 
-     The React element (not the DOM element) is returned to 
-     the caller. */
-  static putElementsInDiv(propsValue, elements) {
-    let divElement = React.createElement('div', propsValue, ...elements);   
-    return divElement;
+  /* Put one or more React elements in a div spaced down by marginTopValue pixels */
+  static putElementsInDiv(marginTopValue, elements) {
+    let divStyle = {
+      'marginTop': marginTopValue + 'px'
+    };
+    return React.createElement('div', { 'style': divStyle }, ...elements);
   }
-  /* This function puts one or more React elements in a fragment. 
-     Null elements are allowed. They keep the position of the other
-     elements stable from one render to the next. The React element
-     is returned to the caller. */
+  /* Put one or more React elements in a React fragment */
   static putElementsInFragment(elements) {
-    let fragmentElement = React.createElement(React.Fragment, null, ...elements);   
-    return fragmentElement;
+    return React.createElement(React.Fragment, null, ...elements);
   }
-  /* This function does the actual work of rendering the React 
-     elements in the location passed by the caller */
-  static renderReact(appLocation, appElements) {
-    appLocation.render(appElements);  
+  /* Render React elements in the React root passed by the caller */
+  static renderReact(rootObj, appElements) {
+    rootObj.render(appElements);
   }
 }

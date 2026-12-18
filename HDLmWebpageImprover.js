@@ -7,45 +7,21 @@
  * @author Peter
  */
 "use strict";
-/* The following string controls what type and version of the AI code
-   is used by the webpage improver. */
-let useAIVersionWpiWIV1 = 'openRouterWpiWIV1';
-/* The headings, prompts, and labels used by the webpage improver are set
-   below. They are in this object so that they can be easily accessed
-   and changed if needed. */
+const useAIVersionWpiWIV1 = 'openRouterWpiWIV1';
 const headingWpiWIV1 = {
-  'pageText': 'Page Revenue Improver',
-  'urlPrompt': 'Enter URL to improve',
-  'suggestionPrompt': 'Suggestion (optional)',
-  'suggestionPlaceholder': 'Enter a suggestion for the page revenue improver',
-  'createRulePrompt': 'Create a rule for the updated page',
-  'improveButton': 'Improve (generate HTML)',
-  'saveHtmlButton': 'Save (generated HTML)',
-  'saveImprovementsButton': 'Save (improvements)',
-  'loadImprovementsButton': 'Load (improvements)',
-  'noImprovements': 'No improvements so far',
-  'yes': 'Yes',
-  'not': 'Not',
-  'delete': 'Delete',
-  'improvement': 'Improvement',
-  'wanted': 'wanted'
+  'pageText': 'Page Revenue Improver'
 };
-/* The help text is set below. The help text is shown as a tooltip. */
 const helpTextWpiWIV1 = {
-  'url': 'Enter the URL of the webpage to improve and press the Enter key. ' +
-         'The webpage is shown in another browser tab.',
-  'suggestion': 'A suggestion is a short text phrase that describes how ' +
-                'you would like the webpage to be improved.',
-  'createRule': 'If this box is checked, a rule is created for the ' +
-                'improved webpage after the webpage has been improved.',
-  'improve': 'Create an improved version of the webpage and a list ' +
-             'of the improvements that were made.',
-  'saveHtml': 'Save the improved webpage and the original webpage.',
-  'saveImprovements': 'Save the list of improvements to a file.',
-  'loadImprovements': 'Load a list of improvements from a file and ' +
-                      'merge the improvements with the existing improvements.'
+  'url': 'Enter URL to improve',
+  'suggestion': 'Suggestion (optional)',
+  'suggestionPlaceholder': 'Enter a suggestion for the page revenue improver',
+  'createRule': 'Create a rule for the updated page',
+  'improveButton': 'Convert the original webpage into an improved webpage and list of improvements',
+  'saveHtmlButton': 'Save the original and improved webpages',
+  'saveImprovementsButton': 'Save the current list of improvements',
+  'loadImprovementsButton': 'Load and merge improvements from a file',
+  'noImprovements': 'No improvements so far'
 };
-/* The chat templates used by the webpage improver are set below. */
 const openRouterChatTemplatesWpiWIV1 = {
   'context': 'You are an expert at improving webpages to increase conversion rates and revenue.\n' +
              'Copy everything from the old HTML to the generated HTML by default unless a change is made.\n' +
@@ -68,29 +44,25 @@ const openRouterChatTemplatesWpiWIV1 = {
                    'Desired changes: ({{desired}})\n' +
                    'Undesired changes: ({{undesired}})\n'
 };
-/* Build the JSON response format. This response format is 
-   used to get JSON output from an LLM. */
 const openRouterResponseFormatTypeJsonObjectWpiWIV1 = {
   'type': 'json_object'
 };
-/* Build the JSON schema for the structured output response format.
-   The response has the improved HTML and a list of improvements. */
 const openRouterResponseJsonSchemaImproverWpiWIV1 = {
   'type': 'json_schema',
   'json_schema': {
-    'name': 'improverSchema',
-    'description': 'Schema for an improved webpage and the list of improvements',
+    'name': 'webpageImproverSchema',
+    'description': 'Schema for improved webpage HTML and list of improvements',
     'strict': true,
     'schema': {
       'type': 'object',
       'properties': {
         'improvedHtml': {
           'type': 'string',
-          'description': 'The complete improved HTML'
+          'description': 'The complete improved HTML document'
         },
         'improvements': {
           'type': 'array',
-          'description': 'A list of the improvements made to the webpage',
+          'description': 'List of webpage improvements made',
           'items': {
             'type': 'object',
             'properties': {
@@ -100,168 +72,262 @@ const openRouterResponseJsonSchemaImproverWpiWIV1 = {
               },
               'Why': {
                 'type': 'string',
-                'description': 'Why the change will increase conversion rates and revenue'
+                'description': 'Why the change increases conversion rates and revenue'
               },
               'Hash': {
                 'type': 'string',
-                'description': 'The DJB2 hash code (in hexadecimal) of the What and Why values with the HDLmClass prefix'
+                'description': 'DJB2 hex hash of What and Why with HDLmClass prefix'
               }
             },
-            'required': ['What', 'Why', 'Hash'],
+            'required': [
+              'What',
+              'Why',
+              'Hash'
+            ],
             'additionalProperties': false
           }
         }
       },
-      'required': ['improvedHtml', 'improvements'],
+      'required': [
+        'improvedHtml',
+        'improvements'
+      ],
       'additionalProperties': false
     }
   }
 };
-/* The HDLmWebpageImprover class doesn't actually create any objects. It does
-   define a set of static methods that are used to improve a webpage. No 
-   instances of this class can ever be created. */
+/* The HDLmWebpageImprover class provides static methods for improving
+   a webpage to increase conversion rates and revenue. No instances
+   of this class are ever created. */
 class HDLmWebpageImprover {
-  /* Add a base tag right after the head tag of the HTML. The base tag
-     makes the relative links in the HTML work. The modified HTML is 
-     returned to the caller. */
+  /* Add a base tag right after the opening head tag in HTML */
   static addBaseUrl(htmlStr, currentUrl) {
-    let escapedUrl = currentUrl.replace(/&/g, '&amp;')
-                               .replace(/"/g, '&quot;')
-                               .replace(/</g, '&lt;')
-                               .replace(/>/g, '&gt;');
+    if (typeof(htmlStr) != 'string')
+      return htmlStr;
+    if (typeof(currentUrl) != 'string' || currentUrl == '')
+      return htmlStr;
+    let escapedUrl = currentUrl.replace(/"/g, '&quot;');
     let baseTag = '<base href="' + escapedUrl + '">';
-    let headMatch = htmlStr.match(/<head(\s[^>]*)?>/i);
-    if (headMatch != null) {
-      let insertPos = headMatch.index + headMatch[0].length;
-      return htmlStr.substring(0, insertPos) + baseTag + htmlStr.substring(insertPos);
-    }
-    /* The HTML has no head section. Build a head section that has the
-       base tag. */
-    let htmlMatch = htmlStr.match(/<html(\s[^>]*)?>/i);
-    if (htmlMatch != null) {
-      let insertPos = htmlMatch.index + htmlMatch[0].length;
-      return htmlStr.substring(0, insertPos) + '<head>' + baseTag + '</head>' + htmlStr.substring(insertPos);
-    }
+    let headRegex = /<head(\s[^>]*)?>/i;
+    if (headRegex.test(htmlStr))
+      return htmlStr.replace(headRegex, function(matchStr) {
+        return matchStr + baseTag;
+      });
+    let htmlRegex = /<html(\s[^>]*)?>/i;
+    if (htmlRegex.test(htmlStr))
+      return htmlStr.replace(htmlRegex, function(matchStr) {
+        return matchStr + '<head>' + baseTag + '</head>';
+      });
     return '<head>' + baseTag + '</head>' + htmlStr;
   }
-  /* Add code that sends a tag to Google Analytics. The tag has the 
-     text HDLmGAWpiTag and the current date and GMT time. The modified
-     HTML is returned to the caller. */
-  static addGaTag(htmlStr) {
-    let tagStr = 'HDLmGAWpiTag-' + HDLmWebpageImprover.buildGmtDateTime();
-    let codeLines = [
-      '<script>',
-      '(function() {',
-      'var tag = "' + tagStr + '";',
-      'if (typeof gtag === "function") {',
-      'gtag("event", "HDLmGAWpiTag", { event_category: "HDLmGAWpiTag", event_label: tag });',
-      '}',
-      '})();',
-      '</script>'
-    ];
-    return HDLmWebpageImprover.insertAtHeadEnd(htmlStr, codeLines.join('\n'));
+  /* Add a script to the generated HTML that sends a Google Analytics tag
+     using HDLmGAWpiTag and the GMT date and time separated by underscores */
+  static addGoogleAnalyticsTag(htmlStr) {
+    if (typeof(htmlStr) != 'string')
+      return htmlStr;
+    let now = new Date();
+    let gmtDate = now.getUTCFullYear().toString() +
+                  (now.getUTCMonth() + 1).toString().padStart(2, '0') +
+                  now.getUTCDate().toString().padStart(2, '0');
+    let gmtTime = now.getUTCHours().toString().padStart(2, '0') +
+                  now.getUTCMinutes().toString().padStart(2, '0') +
+                  now.getUTCSeconds().toString().padStart(2, '0');
+    let gaTag = 'HDLmGAWpiTag_' + gmtDate + '_' + gmtTime;
+    let gaScript = '<script>' +
+                   '(function() {' +
+                   '  var tagValue = "' + gaTag + '";' +
+                   '  if (typeof gtag === "function") {' +
+                   '    gtag("event", tagValue, { "event_category": "HDLmGAWpiTag", "event_label": tagValue });' +
+                   '  }' +
+                   '  else if (Array.isArray(window.dataLayer)) {' +
+                   '    window.dataLayer.push({ "event": tagValue, "event_label": tagValue });' +
+                   '  }' +
+                   '})();' +
+                   '</script>';
+    let bodyCloseRegex = /<\/body>/i;
+    if (bodyCloseRegex.test(htmlStr))
+      return htmlStr.replace(bodyCloseRegex, gaScript + '</body>');
+    let headCloseRegex = /<\/head>/i;
+    if (headCloseRegex.test(htmlStr))
+      return htmlStr.replace(headCloseRegex, gaScript + '</head>');
+    return htmlStr + gaScript;
   }
-  /* Add a stylesheet for each improvement and the code that handles 
-     inbound messages. The stylesheet makes an improvement flash. Each 
-     stylesheet is disabled by the message handling code (not by an attribute 
-     in the style header). A 'hilite' message enables a stylesheet and
-     a 'normal' message disables a stylesheet. The code is added at the end 
-     of the head section. This HTML is only used for display. The modified 
-     HTML is returned to the caller. */
-  static addHighlightCode(htmlStr, improvementsArray) {
-    let codeLines = [];
-    for (let improvementObj of improvementsArray) {
-      let hashStr = improvementObj['Hash'];
-      /* The hash is used in a class name and an id. Skip any hash 
-         that has unexpected characters. */
-      if (typeof(hashStr) != 'string' || /^[A-Za-z0-9_-]+$/.test(hashStr) == false)
+  /* Inject per-improvement flashing stylesheets and the postMessage listener
+     right before the closing head tag for the third browser tab */
+  static addHighlightCode(htmlStr, outerObj) {
+    if (typeof(htmlStr) != 'string')
+      return htmlStr;
+    let improvementsList = [];
+    if (outerObj != null && Array.isArray(outerObj['Improvements']))
+      improvementsList = outerObj['Improvements'];
+    let hashCodes = [];
+    for (let improvementObj of improvementsList) {
+      if (improvementObj == null)
         continue;
-      codeLines.push('<style id="' + hashStr + 'Style" data-hdlm-improvement="true">');
-      codeLines.push('.' + hashStr + ' { animation: ' + hashStr + 'Flash 1s linear infinite; }');
-      codeLines.push('@keyframes ' + hashStr + 'Flash {');
-      codeLines.push('0% { outline: 4px solid #ff0000; background-color: #ffff00; }');
-      codeLines.push('50% { outline: 4px solid #ffffff; background-color: #ffffff; }');
-      codeLines.push('100% { outline: 4px solid #ff0000; background-color: #ffff00; }');
-      codeLines.push('}');
-      codeLines.push('</style>');
+      let hashValue = improvementObj['Hash'];
+      if (typeof(hashValue) == 'string' && hashValue != '' && hashCodes.indexOf(hashValue) < 0)
+        hashCodes.push(hashValue);
     }
-    codeLines.push('<script>');
-    codeLines.push('(function() {');
-    codeLines.push('var styleElements = document.querySelectorAll("style[data-hdlm-improvement]");');
-    codeLines.push('for (var i = 0; i < styleElements.length; i++) {');
-    codeLines.push('styleElements[i].disabled = true;');
-    codeLines.push('}');
-    codeLines.push('window.addEventListener("message", function(event) {');
-    codeLines.push('if (event.source !== window.opener) {');
-    codeLines.push('return;');
-    codeLines.push('}');
-    codeLines.push('var data = event.data;');
-    codeLines.push('if (typeof data !== "string") {');
-    codeLines.push('return;');
-    codeLines.push('}');
-    codeLines.push('var pos = data.lastIndexOf(" ");');
-    codeLines.push('if (pos < 0) {');
-    codeLines.push('return;');
-    codeLines.push('}');
-    codeLines.push('var hashStr = data.substring(0, pos);');
-    codeLines.push('var actionStr = data.substring(pos + 1);');
-    codeLines.push('var styleElement = document.getElementById(hashStr + "Style");');
-    codeLines.push('if (styleElement == null) {');
-    codeLines.push('return;');
-    codeLines.push('}');
-    codeLines.push('if (actionStr === "hilite") {');
-    codeLines.push('styleElement.disabled = false;');
-    codeLines.push('}');
-    codeLines.push('if (actionStr === "normal") {');
-    codeLines.push('styleElement.disabled = true;');
-    codeLines.push('}');
-    codeLines.push('});');
-    codeLines.push('})();');
-    codeLines.push('</script>');
-    return HDLmWebpageImprover.insertAtHeadEnd(htmlStr, codeLines.join('\n'));
+    if (hashCodes.length == 0)
+      return htmlStr;
+    let stylesHtml = '';
+    for (let hashCode of hashCodes) {
+      let safeClass = hashCode.replace(/[^a-zA-Z0-9_-]/g, '');
+      stylesHtml += '<style id="HDLmStyle_' + safeClass + '">\n' +
+                    '@keyframes HDLmFlash_' + safeClass + ' {\n' +
+                    '  0%, 100% { outline: 4px solid red; background-color: yellow; opacity: 1; }\n' +
+                    '  50% { outline: 4px solid orange; background-color: transparent; opacity: 0.4; }\n' +
+                    '}\n' +
+                    '.' + safeClass + ' {\n' +
+                    '  animation: HDLmFlash_' + safeClass + ' 0.8s ease-in-out infinite !important;\n' +
+                    '  outline: 4px solid red !important;\n' +
+                    '}\n' +
+                    '</style>\n';
+    }
+    let listenerScript = '<script>\n' +
+                         '(function() {\n' +
+                         '  var hdlmHashes = ' + JSON.stringify(hashCodes) + ';\n' +
+                         '  function hdlmDisableAll() {\n' +
+                         '    for (var i = 0; i < hdlmHashes.length; i++) {\n' +
+                         '      var safeHash = hdlmHashes[i].replace(/[^a-zA-Z0-9_-]/g, "");\n' +
+                         '      var styleEl = document.getElementById("HDLmStyle_" + safeHash);\n' +
+                         '      if (styleEl != null) {\n' +
+                         '        if (styleEl.sheet != null)\n' +
+                         '          styleEl.sheet.disabled = true;\n' +
+                         '        styleEl.disabled = true;\n' +
+                         '      }\n' +
+                         '    }\n' +
+                         '  }\n' +
+                         '  hdlmDisableAll();\n' +
+                         '  window.addEventListener("DOMContentLoaded", hdlmDisableAll);\n' +
+                         '  window.addEventListener("message", function(event) {\n' +
+                         '    if (typeof event.data !== "string")\n' +
+                         '      return;\n' +
+                         '    var parts = event.data.trim().split(" ");\n' +
+                         '    if (parts.length < 2)\n' +
+                         '      return;\n' +
+                         '    var hashCode = parts[0].replace(/[^a-zA-Z0-9_-]/g, "");\n' +
+                         '    var mode = parts[1];\n' +
+                         '    var styleEl = document.getElementById("HDLmStyle_" + hashCode);\n' +
+                         '    if (styleEl == null)\n' +
+                         '      return;\n' +
+                         '    if (mode === "hilite") {\n' +
+                         '      if (styleEl.sheet != null)\n' +
+                         '        styleEl.sheet.disabled = false;\n' +
+                         '      styleEl.disabled = false;\n' +
+                         '    }\n' +
+                         '    else if (mode === "normal") {\n' +
+                         '      if (styleEl.sheet != null)\n' +
+                         '        styleEl.sheet.disabled = true;\n' +
+                         '      styleEl.disabled = true;\n' +
+                         '    }\n' +
+                         '  });\n' +
+                         '})();\n' +
+                         '</script>\n';
+    let injectionText = stylesHtml + listenerScript;
+    let headCloseRegex = /<\/head>/i;
+    if (headCloseRegex.test(htmlStr))
+      return htmlStr.replace(headCloseRegex, injectionText + '</head>');
+    return injectionText + htmlStr;
   }
-  /* This routine when called, adds an event listener to the window
-     object. The event listener is used to detect when the user
-     unloads the browser. */
+  /* Add a beforeunload event listener to the window */
   static beforeUnloadAdd() {
     window.addEventListener('beforeunload', (event) => {
       HDLmWebpageImprover.beforeUnloadDone(event);
     });
   }
-  /* This routine is called when the user unloads the browser.
-     The routine is used to resolve the promise that was created 
-     before the user unloaded the browser. */
+  /* Handle the beforeunload event */
   static beforeUnloadDone(event) {
     if (HDLmWebpageImprover.beforeUnloadResolveFunction != null)
       HDLmWebpageImprover.beforeUnloadResolveFunction('The browser was closed');
   }
-  /* Build a string with the current GMT date and time. The date and 
-     time are separated by a dash. The parts of the date and the parts
-     of the time are not separated by any character. */
-  static buildGmtDateTime() {
-    let isoStr = new Date().toISOString();
-    let dateStr = isoStr.substring(0, 10).replace(/-/g, '');
-    let timeStr = isoStr.substring(11, 19).replace(/:/g, '');
-    return dateStr + '-' + timeStr;
-  }
-  /* Build a string from the 'What' values of the improvements that 
-     have the 'Wanted' value passed by the caller. The values are 
-     separated by a semicolon. An empty string is returned if no improvement 
-     has the 'Wanted' value. */
-  static buildImprovementsString(outerObj, wantedValue) {
-    if (outerObj == null)
-      return '';
-    let whatArray = [];
-    for (let improvementObj of outerObj['Improvements']) {
-      if (improvementObj['Wanted'] === wantedValue)
-        whatArray.push(improvementObj['What']);
+  /* Build the complete React UI element using HDLmReactFive */
+  static buildUiElement() {
+    let headingElement = HDLmReactFive.buildHeadingElement('h2', headingWpiWIV1['pageText']);
+    let urlLabelElement = HDLmReactFive.buildLabelElement('hdlmUrlInputWpiWIV1',
+                                                          helpTextWpiWIV1['url'],
+                                                          helpTextWpiWIV1['url']);
+    let urlInputElement = HDLmReactFive.buildInputElement('hdlmUrlInputWpiWIV1',
+                                                          HDLmWebpageImprover.enteredUrlText,
+                                                          HDLmWebpageImprover.handleUrlChange,
+                                                          HDLmWebpageImprover.handleUrlKeyDown,
+                                                          helpTextWpiWIV1['url'],
+                                                          true);
+    let urlDivElement = HDLmReactFive.putElementsInDiv(0, [urlLabelElement, urlInputElement]);
+    let suggestionLabelElement = HDLmReactFive.buildLabelElement('hdlmSuggestionTextAreaWpiWIV1',
+                                                                 helpTextWpiWIV1['suggestion'],
+                                                                 helpTextWpiWIV1['suggestion']);
+    let suggestionTextAreaElement = HDLmReactFive.buildTextAreaElement('hdlmSuggestionTextAreaWpiWIV1',
+                                                                       HDLmWebpageImprover.suggestionText,
+                                                                       helpTextWpiWIV1['suggestionPlaceholder'],
+                                                                       HDLmWebpageImprover.handleSuggestionChange,
+                                                                       6,
+                                                                       80,
+                                                                       helpTextWpiWIV1['suggestion']);
+    let suggestionDivElement = HDLmReactFive.putElementsInDiv(20, [suggestionLabelElement, suggestionTextAreaElement]);
+    let checkboxElement = HDLmReactFive.buildCheckboxElement('hdlmCreateRuleCheckboxWpiWIV1',
+                                                             helpTextWpiWIV1['createRule'],
+                                                             HDLmWebpageImprover.handleCreateRuleChange,
+                                                             helpTextWpiWIV1['createRule']);
+    let checkboxDivElement = HDLmReactFive.putElementsInDiv(15, [checkboxElement]);
+    let improveDisabled = !HDLmWebpageImprover.urlValid ||
+                          HDLmWebpageImprover.originalHtml == null;
+    let saveHtmlDisabled = HDLmWebpageImprover.improvedHtml == null;
+    let improveButtonElement = HDLmReactFive.buildButtonElement('hdlmImproveButtonWpiWIV1',
+                                                                'Improve (generate HTML)',
+                                                                HDLmWebpageImprover.handleImproveClick,
+                                                                improveDisabled,
+                                                                helpTextWpiWIV1['improveButton']);
+    let saveHtmlButtonElement = HDLmReactFive.buildButtonElement('hdlmSaveHtmlButtonWpiWIV1',
+                                                                 'Save (generated HTML)',
+                                                                 HDLmWebpageImprover.handleSaveHtmlClick,
+                                                                 saveHtmlDisabled,
+                                                                 helpTextWpiWIV1['saveHtmlButton']);
+    let saveImprovementsButtonElement = HDLmReactFive.buildButtonElement('hdlmSaveImprovementsButtonWpiWIV1',
+                                                                         'Save (improvements)',
+                                                                         HDLmWebpageImprover.handleSaveImprovementsClick,
+                                                                         false,
+                                                                         helpTextWpiWIV1['saveImprovementsButton']);
+    let loadImprovementsButtonElement = HDLmReactFive.buildButtonElement('hdlmLoadImprovementsButtonWpiWIV1',
+                                                                         'Load (improvements)',
+                                                                         HDLmWebpageImprover.handleLoadImprovementsClick,
+                                                                         false,
+                                                                         helpTextWpiWIV1['loadImprovementsButton']);
+    let buttonsDivElement = HDLmReactFive.putElementsInDiv(25, [improveButtonElement,
+                                                                saveHtmlButtonElement,
+                                                                saveImprovementsButtonElement,
+                                                                loadImprovementsButtonElement]);
+    let spinnerDivElement = null;
+    if (HDLmWebpageImprover.isImproving) {
+      let spinnerElement = HDLmReactFive.buildSpinnerElement('hdlmSpinnerWpiWIV1');
+      spinnerDivElement = HDLmReactFive.putElementsInDiv(20, [spinnerElement]);
     }
-    return whatArray.join(';');
+    let improvementsContentElement;
+    let improvementsCount = HDLmImprovements.countImprovements(HDLmWebpageImprover.improvementsObj);
+    if (improvementsCount == null || improvementsCount == 0) {
+      improvementsContentElement = HDLmReactFive.buildTextElement('div', null, helpTextWpiWIV1['noImprovements']);
+    }
+    else {
+      let handlersObj = {
+        'onClick': HDLmWebpageImprover.handleImprovementClick,
+        'onDelete': HDLmWebpageImprover.handleImprovementDelete,
+        'onKeyDown': HDLmWebpageImprover.handleImprovementKeyDown,
+        'onWanted': HDLmWebpageImprover.handleImprovementWanted
+      };
+      improvementsContentElement = HDLmReactFive.buildImprovementsElement(HDLmWebpageImprover.improvementsObj['Improvements'],
+                                                                          handlersObj);
+    }
+    let improvementsDivElement = HDLmReactFive.putElementsInDiv(25, [improvementsContentElement]);
+    return HDLmReactFive.putElementsInFragment([headingElement,
+                                                urlDivElement,
+                                                suggestionDivElement,
+                                                checkboxDivElement,
+                                                buttonsDivElement,
+                                                spinnerDivElement,
+                                                improvementsDivElement]);
   }
-  /* Check if the server is reachable by sending a
-     HDLmGetSS message over HTTP GET. This routine
-     returns true if the server is up and false if
-     the server is down. */
+  /* Check if the server is reachable by sending a HDLmGetSS message over
+     HTTPS GET using HDLmAJAX. Returns true if up and false if down. */
   static async checkServerStatus() {
     let requestAJAXAsyncTrue = true;
     let requestType = 'URL';
@@ -287,461 +353,465 @@ class HDLmWebpageImprover {
       return false;
     }
   }
-  /* Check if a URL is minimally valid. This routine returns an error
-     text message if the URL is not valid. If the URL is valid, then
-     this routine returns an empty string. */
-  static checkUrlValid(urlStr) {
-    let urlObj;
-    try {
-      urlObj = new URL(urlStr);
-    }
-    catch (errorObj) {
-      console.error(errorObj);
-      return errorObj.message;
-    }
-    if (urlObj.protocol != 'http:' && urlObj.protocol != 'https:')
-      return 'The URL must start with http:// or https://';
-    let hostNameStr = urlObj.hostname;
-    if (hostNameStr == '')
-      return 'The URL does not have a host name';
-    if (hostNameStr != 'localhost' && hostNameStr.indexOf('.') < 0)
-      return 'The host name in the URL is not valid';
-    return '';
-  }
-  /* Delete one improvement. The zero-based index of the improvement
-     and the improvement object are passed by the caller. The improvement
-     object is used to make sure that the improvement at the index is still
-     the improvement that the user selected. That check ensures that an 
-     improvement is never deleted twice and that the wrong improvement is
-     never deleted. The updated improvements are stored. */
-  static deleteImprovementAt(index, improvementObj) {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    let outerObj = stateObj['improvementsObj'];
-    if (outerObj == null || outerObj['Improvements'][index] !== improvementObj)
-      return;
-    outerObj = HDLmImprovements.deleteImprovement(outerObj, index);
-    stateObj['improvementsObj'] = outerObj;
-    HDLmWebpageImprover.storeImprovements(outerObj);
-    HDLmWebpageImprover.renderUi();
-  }
-  /* This routine displays an error message passed
-     to it. The error message is displayed as an
-     alert box. */
+  /* Display an error message to the user */
   static displayErrorMessage(errorMessage) {
     alert(errorMessage);
   }
-  /* Get the HTML of the original webpage. A failure is reported by
-     throwing an error. There is no need to worry about CORS. */
-  static async fetchOriginalHtml(urlStr) {
-    let responseObj = await fetch(urlStr, { 'method': 'GET' });
-    if (responseObj.ok == false)
-      throw new Error('The server replied with status ' + responseObj.status);
-    let htmlStr = await responseObj.text();
-    return htmlStr;
+  /* Build semicolon-separated desired and undesired What strings */
+  static getDesiredAndUndesired(outerObj) {
+    let desiredList = [];
+    let undesiredList = [];
+    if (outerObj != null && Array.isArray(outerObj['Improvements'])) {
+      for (let improvementObj of outerObj['Improvements']) {
+        if (improvementObj == null)
+          continue;
+        let whatText = improvementObj['What'];
+        if (typeof(whatText) != 'string' || whatText == '')
+          continue;
+        if (improvementObj['Wanted'] === true)
+          desiredList.push(whatText);
+        else if (improvementObj['Wanted'] === false)
+          undesiredList.push(whatText);
+      }
+    }
+    return [desiredList.join(';'), undesiredList.join(';')];
   }
-  /* Get the modified website URL. The protocol prefix (including the 
-     '://') is removed. A path of '/' is replaced by an empty string. The 
-     query string (including the question mark) and the fragment (including
-     the pound sign) are removed. */
+  /* Normalize a URL into a modified website URL string for storage keys */
   static getModifiedWebsiteUrl(urlStr) {
-    let urlObj = new URL(urlStr);
-    let pathStr = urlObj.pathname;
-    if (pathStr == '/')
-      pathStr = '';
-    return urlObj.host + pathStr;
+    if (urlStr == null || typeof(urlStr) != 'string')
+      return '';
+    let modifiedUrl = urlStr.trim();
+    let protocolIndex = modifiedUrl.indexOf('://');
+    if (protocolIndex >= 0)
+      modifiedUrl = modifiedUrl.substring(protocolIndex + 3);
+    else if (modifiedUrl.toLowerCase().startsWith('http:'))
+      modifiedUrl = modifiedUrl.substring(5);
+    else if (modifiedUrl.toLowerCase().startsWith('https:'))
+      modifiedUrl = modifiedUrl.substring(6);
+    let hashIndex = modifiedUrl.indexOf('#');
+    if (hashIndex >= 0)
+      modifiedUrl = modifiedUrl.substring(0, hashIndex);
+    let queryIndex = modifiedUrl.indexOf('?');
+    if (queryIndex >= 0)
+      modifiedUrl = modifiedUrl.substring(0, queryIndex);
+    let slashIndex = modifiedUrl.indexOf('/');
+    if (slashIndex >= 0) {
+      let hostPart = modifiedUrl.substring(0, slashIndex);
+      let pathPart = modifiedUrl.substring(slashIndex);
+      if (pathPart == '/')
+        modifiedUrl = hostPart;
+    }
+    return modifiedUrl;
   }
-  /* This routine handles a change to the create rule checkbox. The
-     checkbox works even if a URL has not been entered. */
+  /* Track changes to the create-rule checkbox */
   static handleCreateRuleChange(event) {
-    HDLmWebpageImprover.stateObj['createRule'] = event.target.checked;
+    HDLmWebpageImprover.createRuleChecked = event.target.checked;
+  }
+  /* Handle clicks on the Improve (generate HTML) button */
+  static async handleImproveClick() {
+    if (HDLmWebpageImprover.isImproving)
+      return;
+    if (!HDLmWebpageImprover.urlValid || HDLmWebpageImprover.originalHtml == null)
+      return;
+    HDLmWebpageImprover.isImproving = true;
     HDLmWebpageImprover.renderUi();
-  }
-  /* This routine handles a click on the improve button. If improvement
-     is already in progress, the click is ignored. */
-  static handleImproveClick(event) {
-    HDLmWebpageImprover.improveWebpage();
-  }
-  /* This routine handles a click on an improvement. A message is sent 
-     to the improved webpage (the third tab). The message makes the 
-     improvement flash. 30 seconds later, a message is sent that makes 
-     the improvement normal again. */
-  static handleImprovementClick(index, improvementObj) {
-    let hashStr = improvementObj['Hash'];
-    if (typeof(hashStr) != 'string' || hashStr == '')
-      return;
-    let timerObj = HDLmWebpageImprover.hiliteTimers;
-    if (timerObj[hashStr] != null)
-      clearTimeout(timerObj[hashStr]);
-    HDLmWebpageImprover.sendHiliteMessage(hashStr, 'hilite');
-    timerObj[hashStr] = setTimeout(() => {
-      HDLmWebpageImprover.sendHiliteMessage(hashStr, 'normal');
-      delete timerObj[hashStr];
-    }, 30000);
-  }
-  /* This routine handles a click on the load improvements button. The
-     improvements are loaded from a file and are merged with the existing
-     improvements. */
-  static async handleLoadClick(event) {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    let loadedObj = await HDLmImprovements.loadImprovements();
-    if (loadedObj == null)
-      return;
-    if (Array.isArray(loadedObj['Improvements']) == false) {
-      HDLmWebpageImprover.displayErrorMessage('The file does not contain a list of improvements');
+    let aiResult = null;
+    try {
+      let desiredImprovements;
+      let undesiredImprovements;
+      [desiredImprovements, undesiredImprovements] =
+        HDLmWebpageImprover.getDesiredAndUndesired(HDLmWebpageImprover.improvementsObj);
+      aiResult = await HDLmAI.openRouterModifyWebpageV1(HDLmWebpageImprover.originalUrl,
+                                                        HDLmWebpageImprover.originalHtml,
+                                                        HDLmWebpageImprover.suggestionText,
+                                                        useAIVersionWpiWIV1,
+                                                        openRouterChatTemplatesWpiWIV1,
+                                                        openRouterResponseFormatTypeJsonObjectWpiWIV1,
+                                                        openRouterResponseJsonSchemaImproverWpiWIV1,
+                                                        desiredImprovements,
+                                                        undesiredImprovements);
+    }
+    catch (errorObj) {
+      console.error(errorObj);
+      HDLmWebpageImprover.displayErrorMessage('Error improving webpage: ' + errorObj.message);
+      HDLmWebpageImprover.isImproving = false;
+      HDLmWebpageImprover.renderUi();
       return;
     }
-    let mergedObj = HDLmWebpageImprover.mergeImprovements(stateObj['improvementsObj'], loadedObj);
-    stateObj['improvementsObj'] = mergedObj;
-    HDLmWebpageImprover.storeImprovements(mergedObj);
+    HDLmWebpageImprover.isImproving = false;
+    if (aiResult == null || typeof(aiResult) == 'string') {
+      let errorText = (typeof(aiResult) == 'string') ? aiResult : 'No result returned from AI';
+      HDLmWebpageImprover.displayErrorMessage('Error improving webpage: ' + errorText);
+      HDLmWebpageImprover.renderUi();
+      return;
+    }
+    if (typeof(aiResult['improvedHtml']) != 'string' || aiResult['improvedHtml'] == '') {
+      HDLmWebpageImprover.displayErrorMessage('No improved HTML returned from AI');
+      HDLmWebpageImprover.renderUi();
+      return;
+    }
+    let improvedHtml = HDLmWebpageImprover.addBaseUrl(aiResult['improvedHtml'],
+                                                      HDLmWebpageImprover.originalUrl);
+    improvedHtml = HDLmWebpageImprover.addGoogleAnalyticsTag(improvedHtml);
+    HDLmWebpageImprover.improvedHtml = improvedHtml;
+    let newOuterObj = null;
+    let returnedImprovements = aiResult['improvements'];
+    if (Array.isArray(returnedImprovements)) {
+      for (let improvementItem of returnedImprovements) {
+        if (improvementItem == null)
+          continue;
+        let whatText = (typeof(improvementItem['What']) == 'string') ? improvementItem['What'] : '';
+        let whyText = (typeof(improvementItem['Why']) == 'string') ? improvementItem['Why'] : '';
+        let hashText = (typeof(improvementItem['Hash']) == 'string') ? improvementItem['Hash'] : '';
+        newOuterObj = HDLmImprovements.possiblyAddImprovement(newOuterObj,
+                                                              whyText,
+                                                              whatText,
+                                                              hashText);
+      }
+    }
+    if (newOuterObj == null)
+      newOuterObj = HDLmImprovements.buildOuterObject(null);
+    for (let improvementObj of newOuterObj['Improvements'])
+      improvementObj['Wanted'] = true;
+    HDLmWebpageImprover.improvementsObj = newOuterObj;
+    let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(HDLmWebpageImprover.originalUrl);
+    if (storageSuffix != '')
+      HDLmImprovements.putImprovements(newOuterObj, storageSuffix);
+    let displayHtml = HDLmWebpageImprover.addHighlightCode(HDLmWebpageImprover.improvedHtml,
+                                                           newOuterObj);
+    let improvedTab = window.open('', '_blank');
+    if (improvedTab != null) {
+      improvedTab.document.open();
+      improvedTab.document.write(displayHtml);
+      improvedTab.document.close();
+      HDLmWebpageImprover.improvedTabWindow = improvedTab;
+    }
+    else
+      HDLmWebpageImprover.displayErrorMessage('The browser blocked the tab for the improved webpage. Please allow pop-ups for this site.');
+    if (HDLmWebpageImprover.createRuleChecked) {
+      HDLmHtml.storeWebpageRule({
+        'urlStr': HDLmWebpageImprover.originalUrl,
+        'webpageStr': HDLmWebpageImprover.improvedHtml
+      });
+    }
     HDLmWebpageImprover.renderUi();
   }
-  /* This routine handles a key down event in a row of the improvements.
-     The delete key deletes the improvement in all cases. */
-  static handleRowKeyDown(event, index, improvementObj) {
+  /* Send hilite and delayed normal messages to the third tab when an
+     improvement is clicked */
+  static handleImprovementClick(improvementObj) {
+    if (improvementObj == null)
+      return;
+    let hashCode = improvementObj['Hash'];
+    if (typeof(hashCode) != 'string' || hashCode == '')
+      return;
+    let improvedTab = HDLmWebpageImprover.improvedTabWindow;
+    if (improvedTab == null || improvedTab.closed)
+      return;
+    improvedTab.postMessage(hashCode + ' hilite', '*');
+    setTimeout(() => {
+      if (HDLmWebpageImprover.improvedTabWindow != null &&
+          !HDLmWebpageImprover.improvedTabWindow.closed) {
+        HDLmWebpageImprover.improvedTabWindow.postMessage(hashCode + ' normal', '*');
+      }
+    }, 30000);
+  }
+  /* Delete a single improvement by zero-based index */
+  static handleImprovementDelete(rowIndex) {
+    let outerObj = HDLmWebpageImprover.improvementsObj;
+    if (outerObj == null || !Array.isArray(outerObj['Improvements']))
+      return;
+    if (rowIndex < 0 || rowIndex >= outerObj['Improvements'].length)
+      return;
+    outerObj = HDLmImprovements.deleteImprovement(outerObj, rowIndex);
+    HDLmWebpageImprover.improvementsObj = outerObj;
+    let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(HDLmWebpageImprover.originalUrl);
+    if (storageSuffix != '')
+      HDLmImprovements.putImprovements(outerObj, storageSuffix);
+    HDLmWebpageImprover.renderUi();
+  }
+  /* Delete an improvement when the Delete key is pressed on its row */
+  static handleImprovementKeyDown(event, rowIndex) {
     if (event.key != 'Delete')
       return;
     event.preventDefault();
-    HDLmWebpageImprover.deleteImprovementAt(index, improvementObj);
+    event.stopPropagation();
+    HDLmWebpageImprover.handleImprovementDelete(rowIndex);
   }
-  /* This routine handles a click on the save generated HTML button.
-     The user selects a folder. The original HTML is saved in the 
-     folder first. The improved HTML is saved in the same folder. */
-  static async handleSaveHtmlClick(event) {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    if (stateObj['improvedHtml'] == null || stateObj['improving'] == true)
+  /* Update the Wanted boolean of an improvement and persist to storage */
+  static handleImprovementWanted(rowIndex, wantedBool) {
+    let outerObj = HDLmWebpageImprover.improvementsObj;
+    if (outerObj == null || !Array.isArray(outerObj['Improvements']))
       return;
-    if (typeof(window.showDirectoryPicker) != 'function') {
-      HDLmWebpageImprover.displayErrorMessage('This browser can not save files in a folder');
+    if (rowIndex < 0 || rowIndex >= outerObj['Improvements'].length)
+      return;
+    let nowIso = new Date().toISOString();
+    let improvementObj = outerObj['Improvements'][rowIndex];
+    improvementObj['Wanted'] = wantedBool;
+    improvementObj['Last Modified'] = nowIso;
+    outerObj['Last Modified'] = nowIso;
+    let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(HDLmWebpageImprover.originalUrl);
+    if (storageSuffix != '')
+      HDLmImprovements.putImprovements(outerObj, storageSuffix);
+    HDLmWebpageImprover.renderUi();
+  }
+  /* Load improvements from a file and merge using possiblyAddImprovement */
+  static async handleLoadImprovementsClick() {
+    let loadedObj = await HDLmImprovements.loadImprovements();
+    if (loadedObj == null)
+      return;
+    if (!Array.isArray(loadedObj['Improvements'])) {
+      HDLmWebpageImprover.displayErrorMessage('The selected file does not contain valid improvements');
       return;
     }
-    let directoryHandle;
+    let currentObj = HDLmWebpageImprover.improvementsObj;
+    for (let loadedImp of loadedObj['Improvements']) {
+      if (loadedImp == null)
+        continue;
+      let whyText = (typeof(loadedImp['Why']) == 'string') ? loadedImp['Why'] : '';
+      let whatText = (typeof(loadedImp['What']) == 'string') ? loadedImp['What'] : '';
+      let hashText = (typeof(loadedImp['Hash']) == 'string') ? loadedImp['Hash'] : '';
+      currentObj = HDLmImprovements.possiblyAddImprovement(currentObj,
+                                                           whyText,
+                                                           whatText,
+                                                           hashText);
+    }
+    HDLmWebpageImprover.improvementsObj = currentObj;
+    let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(HDLmWebpageImprover.originalUrl);
+    if (storageSuffix != '')
+      HDLmImprovements.putImprovements(currentObj, storageSuffix);
+    HDLmWebpageImprover.renderUi();
+  }
+  /* Save original, original with base, and improved HTML files */
+  static async handleSaveHtmlClick() {
+    if (HDLmWebpageImprover.improvedHtml == null)
+      return;
+    if (typeof(window.showDirectoryPicker) != 'function') {
+      HDLmWebpageImprover.displayErrorMessage('Folder selection is not supported in this browser');
+      return;
+    }
+    let directoryHandle = null;
     try {
       directoryHandle = await window.showDirectoryPicker({ 'mode': 'readwrite' });
     }
     catch (errorObj) {
       if (errorObj.name != 'AbortError') {
         console.error(errorObj);
-        HDLmWebpageImprover.displayErrorMessage('The folder could not be selected: ' + errorObj.message);
+        HDLmWebpageImprover.displayErrorMessage('Unable to select folder: ' + errorObj.message);
       }
       return;
     }
-    let originalName = 'original_webpage-' + HDLmUtility.getIsoDate() + '-' + HDLmUtility.getIsoTime() + '.html';
-    try {
-      let fileHandle = await directoryHandle.getFileHandle(originalName, { 'create': true });
-      let writable = await fileHandle.createWritable();
-      await writable.write(stateObj['savedOriginalHtml']);
-      await writable.close();
-    }
-    catch (errorObj) {
-      console.error(errorObj);
-      HDLmWebpageImprover.displayErrorMessage('The original webpage could not be saved: ' + errorObj.message);
+    let isoDate = HDLmUtility.getIsoDate();
+    let isoTime = HDLmUtility.getIsoTime();
+    let origFileName = 'original_webpage_' + isoDate + '_' + isoTime + '.html';
+    let origError = await HDLmWebpageImprover.saveFileToDirectory(directoryHandle,
+                                                                 origFileName,
+                                                                 HDLmWebpageImprover.originalHtml);
+    if (origError != null) {
+      HDLmWebpageImprover.displayErrorMessage(origError);
       return;
     }
-    let errorText = await HDLmHtml.saveHtml('improved_webpage', 
-                                            stateObj['improvedHtml'], 
+    let originalWithBase = HDLmWebpageImprover.addBaseUrl(HDLmWebpageImprover.originalHtml,
+                                                          HDLmWebpageImprover.originalUrl);
+    let origBaseFileName = 'original_webpage_withbase_' + isoDate + '_' + isoTime + '.html';
+    let origBaseError = await HDLmWebpageImprover.saveFileToDirectory(directoryHandle,
+                                                                     origBaseFileName,
+                                                                     originalWithBase);
+    if (origBaseError != null) {
+      HDLmWebpageImprover.displayErrorMessage(origBaseError);
+      return;
+    }
+    let saveError = await HDLmHtml.saveHtml('improved_webpage',
+                                            HDLmWebpageImprover.improvedHtml,
                                             directoryHandle);
-    if (errorText != null)
-      HDLmWebpageImprover.displayErrorMessage(errorText);
-  }
-  /* This routine handles a click on the save improvements button. */
-  static async handleSaveImprovementsClick(event) {
-    let outerObj = HDLmWebpageImprover.stateObj['improvementsObj'];
-    if (HDLmImprovements.countImprovements(outerObj) == null || 
-        HDLmImprovements.countImprovements(outerObj) == 0) {
-      HDLmWebpageImprover.displayErrorMessage('There are no improvements to save');
+    if (saveError != null) {
+      HDLmWebpageImprover.displayErrorMessage(saveError);
       return;
     }
-    try {
-      await HDLmImprovements.saveImprovements(outerObj);
-    }
-    catch (errorObj) {
-      console.error(errorObj);
-      HDLmWebpageImprover.displayErrorMessage('The improvements could not be saved: ' + errorObj.message);
-    }
+    let improvementsObj = HDLmImprovements.buildOuterObject(HDLmWebpageImprover.improvementsObj);
+    let improvementsFileName = 'improvements_' + isoDate + '_' + isoTime + '.json';
+    let improvementsError = await HDLmWebpageImprover.saveFileToDirectory(directoryHandle,
+                                                                         improvementsFileName,
+                                                                         JSON.stringify(improvementsObj, null, 2));
+    if (improvementsError != null)
+      HDLmWebpageImprover.displayErrorMessage(improvementsError);
   }
-  /* This routine handles a change in the suggestion text area. The
-     suggestion is saved. The text area is not controlled by React. 
-     No render is needed. */
+  /* Save the current improvements list using HDLmImprovements */
+  static async handleSaveImprovementsClick() {
+    let outerObj = HDLmWebpageImprover.improvementsObj;
+    if (outerObj == null || HDLmImprovements.countImprovements(outerObj) == 0) {
+      HDLmWebpageImprover.displayErrorMessage('No improvements to save');
+      return;
+    }
+    let saveError = await HDLmImprovements.saveImprovements(outerObj);
+    if (saveError != null)
+      HDLmWebpageImprover.displayErrorMessage(saveError);
+  }
+  /* Track changes to the suggestion textarea */
   static handleSuggestionChange(event) {
-    HDLmWebpageImprover.stateObj['suggestionText'] = event.target.value;
+    HDLmWebpageImprover.suggestionText = event.target.value;
   }
-  /* This routine handles a change in the URL input area. The URL is not
-     checked until the enter key is pressed. */
+  /* Track changes to the URL input box and invalidate prior URL fetch */
   static handleUrlChange(event) {
-    HDLmWebpageImprover.stateObj['urlText'] = event.target.value;
-    HDLmWebpageImprover.renderUi();
+    HDLmWebpageImprover.enteredUrlText = event.target.value;
+    if (HDLmWebpageImprover.urlValid || HDLmWebpageImprover.originalHtml != null) {
+      HDLmWebpageImprover.urlValid = false;
+      HDLmWebpageImprover.originalHtml = null;
+      HDLmWebpageImprover.improvedHtml = null;
+      HDLmWebpageImprover.renderUi();
+    }
   }
-  /* This routine handles a key down event in the URL input area. The 
-     URL is only checked when the enter key is pressed. */
-  static handleUrlKeyDown(event) {
+  /* Validate and fetch the entered URL when the Enter key is pressed */
+  static async handleUrlKeyDown(event) {
     if (event.key != 'Enter')
       return;
-    event.preventDefault();
-    HDLmWebpageImprover.urlEnter(event.target);
-  }
-  /* This routine handles a change in the wanted value of an improvement.
-     The 'Yes' radio button sets the wanted value to true and the 'Not'
-     radio button sets the wanted value to false. The timestamps are
-     updated and the improvements are stored. */
-  static handleWantedChange(index, improvementObj, wantedValue) {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    let outerObj = stateObj['improvementsObj'];
-    if (outerObj == null || outerObj['Improvements'][index] !== improvementObj)
+    if (HDLmWebpageImprover.isFetchingUrl)
       return;
-    let nowIso = new Date().toISOString();
-    improvementObj['Wanted'] = wantedValue;
-    improvementObj['Last Modified'] = nowIso;
-    outerObj['Last Modified'] = nowIso;
-    HDLmWebpageImprover.storeImprovements(outerObj);
-    HDLmWebpageImprover.renderUi();
-  }
-  /* Check if the improve button should be enabled. The button is enabled 
-     once a valid URL has been entered, the webpage for the URL has been 
-     obtained, and the URL has not been changed since. */
-  static improveEnabled() {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    return stateObj['originalHtml'] != null &&
-           stateObj['urlStr'] != null &&
-           stateObj['urlText'] === stateObj['urlValidatedText'] &&
-           stateObj['improving'] == false &&
-           stateObj['urlBusy'] == false;
-  }
-  /* This routine improves the webpage. The improved webpage and the
-     list of improvements are obtained from AI. The improved webpage 
-     is shown in a new tab. The improvements replace the existing 
-     improvements. If the user wants a rule, the rule is stored as
-     the last step. Later clicks are ignored until the first click 
-     is done. */
-  static async improveWebpage() {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    if (stateObj['improving'] == true || HDLmWebpageImprover.improveEnabled() == false)
-      return;
-    stateObj['improving'] = true;
-    HDLmWebpageImprover.renderUi();
-    let urlStr = stateObj['urlStr'];
-    let originalHtml = stateObj['originalHtml'];
-    let desiredStr = HDLmWebpageImprover.buildImprovementsString(stateObj['improvementsObj'], true);
-    let undesiredStr = HDLmWebpageImprover.buildImprovementsString(stateObj['improvementsObj'], false);
-    let aiResult = null;
+    HDLmWebpageImprover.isFetchingUrl = true;
     try {
-      aiResult = await HDLmAI.openRouterModifyWebpageV1(urlStr,
-                                                        originalHtml,
-                                                        stateObj['suggestionText'],
-                                                        useAIVersionWpiWIV1,
-                                                        openRouterChatTemplatesWpiWIV1,
-                                                        openRouterResponseFormatTypeJsonObjectWpiWIV1,
-                                                        openRouterResponseJsonSchemaImproverWpiWIV1,
-                                                        desiredStr,
-                                                        undesiredStr);
-    }
-    catch (errorObj) {
-      console.error(errorObj);
-      aiResult = null;
-    }
-    let errorText = '';
-    if (aiResult == null)
-      errorText = 'The webpage could not be improved';
-    else if (typeof(aiResult) == 'string')
-      errorText = 'The webpage could not be improved (' + aiResult + ')';
-    else if (typeof(aiResult['improvedHtml']) != 'string' || aiResult['improvedHtml'] == '')
-      errorText = 'The improved webpage was not returned';
-    if (errorText != '') {
-      stateObj['improving'] = false;
-      HDLmWebpageImprover.renderUi();
-      HDLmWebpageImprover.displayErrorMessage(errorText);
-      return;
-    }
-    /* The base tag and the Google Analytics tag are added as soon as the 
-       improved HTML is available. The result is the HTML that is saved
-       and used for rules. */
-    let improvedHtml = HDLmWebpageImprover.addBaseUrl(aiResult['improvedHtml'], urlStr);
-    improvedHtml = HDLmWebpageImprover.addGaTag(improvedHtml);
-    /* The new improvements replace the existing improvements. All of the 
-       new improvements are wanted. */
-    let outerObj = HDLmImprovements.buildOuterObject(null);
-    let returnedArray = Array.isArray(aiResult['improvements']) ? aiResult['improvements'] : [];
-    for (let returnedObj of returnedArray) {
-      if (returnedObj == null)
-        continue;
-      let whatValue = (typeof(returnedObj['What']) == 'string') ? returnedObj['What'] : '';
-      let whyValue = (typeof(returnedObj['Why']) == 'string') ? returnedObj['Why'] : '';
-      let hashValue = (typeof(returnedObj['Hash']) == 'string') ? returnedObj['Hash'] : '';
-      outerObj = HDLmImprovements.possiblyAddImprovement(outerObj, whyValue, whatValue, hashValue);
-    }
-    stateObj['improvementsObj'] = outerObj;
-    HDLmWebpageImprover.storeImprovements(outerObj);
-    stateObj['improvedHtml'] = improvedHtml;
-    stateObj['savedOriginalHtml'] = originalHtml;
-    /* The third tab is only created after the improved webpage has
-       been returned */
-    let displayHtml = HDLmWebpageImprover.addHighlightCode(improvedHtml, outerObj['Improvements']);
-    HDLmWebpageImprover.openImprovedTab(displayHtml);
-    stateObj['improving'] = false;
-    HDLmWebpageImprover.renderUi();
-    if (stateObj['createRule'] == true) {
+      let enteredText = event.target.value;
+      let normalizedUrl;
+      let validationError;
+      [normalizedUrl, validationError] = HDLmWebpageImprover.validateAndNormalizeUrl(enteredText);
+      if (validationError != null) {
+        HDLmWebpageImprover.urlValid = false;
+        HDLmWebpageImprover.originalHtml = null;
+        HDLmWebpageImprover.improvedHtml = null;
+        HDLmWebpageImprover.displayErrorMessage(validationError);
+        HDLmWebpageImprover.renderUi();
+        return;
+      }
+      HDLmWebpageImprover.enteredUrlText = normalizedUrl;
+      event.target.value = normalizedUrl;
+      let fetchedHtml = null;
       try {
-        HDLmHtml.storeWebpageRule({ 'urlStr': urlStr, 'webpageStr': improvedHtml });
+        let fetchResponse = await fetch(normalizedUrl, { 'method': 'GET' });
+        if (!fetchResponse.ok) {
+          throw new Error('HTTP status ' + fetchResponse.status);
+        }
+        fetchedHtml = await fetchResponse.text();
       }
       catch (errorObj) {
         console.error(errorObj);
-        HDLmWebpageImprover.displayErrorMessage('The rule could not be created: ' + errorObj.message);
+        HDLmWebpageImprover.urlValid = false;
+        HDLmWebpageImprover.originalHtml = null;
+        HDLmWebpageImprover.improvedHtml = null;
+        HDLmWebpageImprover.displayErrorMessage('Failed to fetch URL (' + normalizedUrl + '): ' + errorObj.message);
+        HDLmWebpageImprover.renderUi();
+        return;
       }
+      if (fetchedHtml == null || fetchedHtml.trim() == '') {
+        HDLmWebpageImprover.urlValid = false;
+        HDLmWebpageImprover.originalHtml = null;
+        HDLmWebpageImprover.improvedHtml = null;
+        HDLmWebpageImprover.displayErrorMessage('The fetched webpage is empty');
+        HDLmWebpageImprover.renderUi();
+        return;
+      }
+      HDLmWebpageImprover.originalUrl = normalizedUrl;
+      HDLmWebpageImprover.originalHtml = fetchedHtml;
+      HDLmWebpageImprover.urlValid = true;
+      HDLmWebpageImprover.improvedHtml = null;
+      HDLmWebpageImprover.improvedTabWindow = null;
+      let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(normalizedUrl);
+      HDLmWebpageImprover.improvementsObj = HDLmImprovements.getImprovements(storageSuffix);
+      HDLmWebpageImprover.originalTabWindow = window.open(normalizedUrl, '_blank');
+      if (HDLmWebpageImprover.originalTabWindow == null)
+        HDLmWebpageImprover.displayErrorMessage('The browser blocked the tab for the original webpage. Please allow pop-ups for this site and press Enter again.');
+      window.focus();
+      HDLmWebpageImprover.renderUi();
+    }
+    finally {
+      HDLmWebpageImprover.isFetchingUrl = false;
     }
   }
-  /* Insert some text just before the end of the head section ('</head>'). If
-     the HTML has no end of head, the text is added to the end of the 
-     HTML. The modified HTML is returned to the caller. */
-  static insertAtHeadEnd(htmlStr, insertStr) {
-    let headEndMatch = htmlStr.match(/<\/head\s*>/i);
-    if (headEndMatch == null)
-      return htmlStr + insertStr;
-    return htmlStr.substring(0, headEndMatch.index) + insertStr + htmlStr.substring(headEndMatch.index);
-  }
-  /* Provide the main routine */
+  /* Entry point for the webpage revenue improver */
   static main() {
-    /* This routine may have been invoked to improve a webpage or it may
-       have been invoked for some other reason. Check if the program 
-       should run. */
     let windowLocationPathName = window.location.pathname;
-    if (HDLmWebpageImprover.shouldProgramRun(windowLocationPathName) == false)
+    if (!HDLmWebpageImprover.shouldProgramRun(windowLocationPathName))
       return;
+    window.focus();
     let stage = HDLmWebpageImproverStageTypes.getConfigs;
     HDLmWebpageImprover.nextStage(stage, null);
-    return;
   }
-  /* Merge the improvements in the source outer object into the target
-     outer object. The target outer object may be null. Each improvement 
-     is added using the possiblyAddImprovement routine. A new improvement
-     keeps the 'Wanted' value that it had in the source. The merged 
-     outer object is returned to the caller. */
-  static mergeImprovements(targetObj, sourceObj) {
-    for (let improvementObj of sourceObj['Improvements']) {
-      if (improvementObj == null)
-        continue;
-      let countBefore = HDLmImprovements.countImprovements(targetObj);
-      targetObj = HDLmImprovements.possiblyAddImprovement(targetObj,
-                                                          improvementObj['Why'],
-                                                          improvementObj['What'],
-                                                          improvementObj['Hash']);
-      let improvementsArray = targetObj['Improvements'];
-      if (HDLmImprovements.countImprovements(targetObj) > countBefore &&
-          typeof(improvementObj['Wanted']) == 'boolean')
-        improvementsArray[improvementsArray.length - 1]['Wanted'] = improvementObj['Wanted'];
-    }
-    return targetObj;
-  }
-  /* This function runs the next stage of webpage improver processing.
-     The next stage is determined by many things, not the least of
-     which is whether the prior stage worked or not. */
+  /* Execute stages of the webpage improver lifecycle */
   static async nextStage(stage, varNext) {
     let nextStageLoop = true;
-    /* Loop handling the next stage of processing */
     while (nextStageLoop) {
-      /* Check if we are running under VsCode or not. If we are running
-         under VsCode, show what stage is running. */
-      if (HDLmUtility.isVscode()) 
+      if (HDLmUtility.isVscode())
         console.log(`In HDLmWebpageImprover.nextStage while loop ${stage}`);
-      /* Switch on the current stage */
       switch (stage) {
-        /* Get the configs */
         case HDLmWebpageImproverStageTypes.getConfigs: {
-          /* Get a Promise that will resolve to the configuration settings text.
-             The configuration settings are expected to be in JSON format. */
           let configsObj = await HDLmConfig.getConfigs();
-          /* Add all of the configuration setting to an object in the
-             HDLmConfig module. */
           HDLmConfig.addConfigs(configsObj);
-          /* Set either production mode on or off depending on what domain
-             name was used to launch this code. Note that under the debugger, 
-             the window location host name is an empty string. */
           let localMode;
           let windowLocationHostName = window.location.hostname;
-          if (windowLocationHostName != null      && 
-              windowLocationHostName != undefined && 
-              windowLocationHostName.indexOf('t') > 0) 
+          if (windowLocationHostName != null &&
+              windowLocationHostName != undefined &&
+              windowLocationHostName.indexOf('t') > 0)
             localMode = false;
-          else 
+          else
             localMode = true;
           HDLmUtility.setProdMode(localMode);
           stage = HDLmWebpageImproverStageTypes.setTitle;
           break;
         }
-        /* The overall page title is not set. The header is cleared. */
         case HDLmWebpageImproverStageTypes.setTitle: {
           HDLmUtility.setHeader('');
           stage = HDLmWebpageImproverStageTypes.checkServerStatus;
           break;
         }
-        /* Check if the server is reachable before doing any
-           additional startup work */
         case HDLmWebpageImproverStageTypes.checkServerStatus: {
           let serverUp = await HDLmWebpageImprover.checkServerStatus();
           if (serverUp == false) {
             let errorText = 'The server is unavailable';
             HDLmWebpageImprover.displayErrorMessage(errorText);
-            /* Stop stage processing if the server cannot be reached */
             nextStageLoop = false;
             break;
           }
           stage = HDLmWebpageImproverStageTypes.showWebpageUi;
           break;
         }
-        /* Handle the initial web page UI case */
         case HDLmWebpageImproverStageTypes.showWebpageUi: {
-          /* Get where the React elements are to be placed */
           HDLmWebpageImprover.reactRoot = HDLmReactFive.getRootContainer('leftAndRightPage');
           HDLmWebpageImprover.renderUi();
-          /* Force the first tab to have focus */
           window.focus();
-          stage = HDLmWebpageImproverStageTypes.visibilityChange;
-          break;
-        }
-        /* Watch for the user changing the visibility of the browser. The
-           stage processing continues with the before unload stage. */
-        case HDLmWebpageImproverStageTypes.visibilityChange: {
-          /* Add an event listener to the window object. The event
-             listener is used to detect when the user changes the
-             visibility of the browser. */
-          HDLmWebpageImprover.visibilityChangeAdd();
-          let visibilityChangePromise = new Promise(function (resolve, reject) {
-            /* Save a reference to the resolve function */
-            HDLmWebpageImprover.visibilityChangeResolveFunction = resolve;
-          });
-          /* Wait for a visibility change event */
-          visibilityChangePromise.then(function(responseText) {
-            if (HDLmUtility.isVscode())
-              console.log(responseText);
-          },
-          function(error) {
-            HDLmUtility.setErrorText('Visibility change (the promise) was rejected');
-          });
           stage = HDLmWebpageImproverStageTypes.beforeUnload;
           break;
         }
-        /* Wait for the user to close the browser. This may happen 
-           quite soon or it may take a while. */
         case HDLmWebpageImproverStageTypes.beforeUnload: {
-          /* Add an event listener to the window object. The event
-             listener is used to detect when the user closes the
-             browser. */
           HDLmWebpageImprover.beforeUnloadAdd();
-          let beforeUnloadPromise = new Promise(function (resolve, reject) {
-            /* Save a reference to the resolve function */
-            HDLmWebpageImprover.beforeUnloadResolveFunction = resolve;
+          let beforeUnloadResolveFunction;
+          let beforeUnloadPromise = new Promise(function(resolve, reject) {
+            beforeUnloadResolveFunction = resolve;
           });
-          /* Wait for a browser close event */
+          HDLmWebpageImprover.beforeUnloadResolveFunction = beforeUnloadResolveFunction;
           beforeUnloadPromise.then(function(responseText) {
-            if (HDLmUtility.isVscode())
-              console.log(responseText);
+            console.log(responseText);
           },
           function(error) {
-            HDLmUtility.setErrorText('Before unload (the promise) was rejected');
+            let errorText = 'Before unload (the promise) was rejected';
+            HDLmUtility.setErrorText(errorText);
           });
-          /* Terminate the next stage loop and terminate the switch */
+          stage = HDLmWebpageImproverStageTypes.visibilityChange;
+          break;
+        }
+        case HDLmWebpageImproverStageTypes.visibilityChange: {
+          HDLmWebpageImprover.visibilityChangeAdd();
+          let visibilityChangeResolveFunction;
+          let visibilityChangePromise = new Promise(function(resolve, reject) {
+            visibilityChangeResolveFunction = resolve;
+          });
+          HDLmWebpageImprover.visibilityChangeResolveFunction = visibilityChangeResolveFunction;
+          visibilityChangePromise.then(function(responseText) {
+            console.log(responseText);
+          },
+          function(error) {
+            let errorText = 'Visibility change (the promise) was rejected';
+            HDLmUtility.setErrorText(errorText);
+          });
           nextStageLoop = false;
           break;
         }
-        /* An unexpected stage ends stage processing */
         default: {
           nextStageLoop = false;
           break;
@@ -749,264 +819,100 @@ class HDLmWebpageImprover {
       }
     }
   }
-  /* Normalize the text entered by the user. If the text does not start
-     with a protocol, https:// is added. The text is checked. An object
-     with an error text (empty if the URL is valid) and the URL is 
-     returned to the caller. */
-  static normalizeUrl(enteredText) {
-    let urlStr = enteredText.trim();
-    if (urlStr == '')
-      return { 'errorText': 'Please enter the URL of the webpage to improve', 'urlStr': '' };
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(urlStr) == false)
-      urlStr = 'https://' + urlStr;
-    let errorText = HDLmWebpageImprover.checkUrlValid(urlStr);
-    if (errorText != '')
-      errorText = 'The URL (' + urlStr + ') is not valid: ' + errorText;
-    return { 'errorText': errorText, 'urlStr': urlStr };
-  }
-  /* Show the improved webpage in a new tab. The improved HTML is
-     written directly to the new tab. The new tab is returned to 
-     the caller (or null if the new tab could not be created). */
-  static openImprovedTab(displayHtml) {
-    let thirdTab = window.open('', '_blank');
-    if (thirdTab == null) {
-      HDLmWebpageImprover.displayErrorMessage('The improved webpage could not be shown in a new browser tab. Allow popups for this site.');
-      return null;
-    }
-    thirdTab.document.open();
-    thirdTab.document.write(displayHtml);
-    thirdTab.document.close();
-    HDLmWebpageImprover.thirdTab = thirdTab;
-    return thirdTab;
-  }
-  /* Show the original webpage (using the URL) in a second tab. The tab
-     is reused if it is still open. The opener is cleared so that the
-     original webpage can not control this tab. */
-  static openOriginalTab(urlStr) {
-    let secondTab = HDLmWebpageImprover.secondTab;
-    if (secondTab == null || secondTab.closed) {
-      secondTab = window.open('', '_blank');
-      if (secondTab != null)
-        secondTab.opener = null;
-    }
-    if (secondTab == null) {
-      HDLmWebpageImprover.displayErrorMessage('The original webpage could not be shown in a new browser tab. Allow popups for this site.');
-      return;
-    }
-    secondTab.location.href = urlStr;
-    HDLmWebpageImprover.secondTab = secondTab;
-  }
-  /* This routine renders the React elements for the first tab. The 
-     elements are built from the current state. The routine is called 
-     each time the state changes. */
+  /* Render the React UI into the active root container */
   static renderUi() {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    let improving = stateObj['improving'];
-    let headingElement = HDLmReactFive.buildTextElement('h2', null, headingWpiWIV1['pageText']);
-    let urlElement = HDLmReactFive.buildInputWLabel('urlInput',
-                                                    headingWpiWIV1['urlPrompt'],
-                                                    HDLmWebpageImprover.handleUrlChange,
-                                                    HDLmWebpageImprover.handleUrlKeyDown,
-                                                    helpTextWpiWIV1['url'],
-                                                    true);
-    let suggestionElement = HDLmReactFive.buildTextAreaWLabel('suggestionInput',
-                                                              headingWpiWIV1['suggestionPrompt'],
-                                                              headingWpiWIV1['suggestionPlaceholder'],
-                                                              HDLmWebpageImprover.handleSuggestionChange,
-                                                              6,
-                                                              60,
-                                                              helpTextWpiWIV1['suggestion']);
-    let checkboxElement = HDLmReactFive.buildCheckboxWLabel('createRuleInput',
-                                                            headingWpiWIV1['createRulePrompt'],
-                                                            stateObj['createRule'],
-                                                            HDLmWebpageImprover.handleCreateRuleChange,
-                                                            helpTextWpiWIV1['createRule']);
-    let improveElement = HDLmReactFive.buildButtonElement('improveButton',
-                                                          headingWpiWIV1['improveButton'],
-                                                          HDLmWebpageImprover.handleImproveClick,
-                                                          HDLmWebpageImprover.improveEnabled() == false,
-                                                          helpTextWpiWIV1['improve']);
-    let saveHtmlElement = HDLmReactFive.buildButtonElement('saveHtmlButton',
-                                                           headingWpiWIV1['saveHtmlButton'],
-                                                           HDLmWebpageImprover.handleSaveHtmlClick,
-                                                           stateObj['improvedHtml'] == null || improving,
-                                                           helpTextWpiWIV1['saveHtml']);
-    let saveImprovementsElement = HDLmReactFive.buildButtonElement('saveImprovementsButton',
-                                                                   headingWpiWIV1['saveImprovementsButton'],
-                                                                   HDLmWebpageImprover.handleSaveImprovementsClick,
-                                                                   false,
-                                                                   helpTextWpiWIV1['saveImprovements']);
-    let loadImprovementsElement = HDLmReactFive.buildButtonElement('loadImprovementsButton',
-                                                                   headingWpiWIV1['loadImprovementsButton'],
-                                                                   HDLmWebpageImprover.handleLoadClick,
-                                                                   false,
-                                                                   helpTextWpiWIV1['loadImprovements']);
-    let buttonsElement = HDLmReactFive.buildButtonsRowElement([improveElement,
-                                                               saveHtmlElement,
-                                                               saveImprovementsElement,
-                                                               loadImprovementsElement]);
-    /* The spinner is only shown while waiting for the improved webpage */
-    let spinnerElement = improving ? HDLmReactFive.buildSpinnerElement() : null;
-    let handlersObj = {
-      'click': HDLmWebpageImprover.handleImprovementClick,
-      'delete': HDLmWebpageImprover.deleteImprovementAt,
-      'keyDown': HDLmWebpageImprover.handleRowKeyDown,
-      'wantedNot': function(index, improvementObj) {
-        HDLmWebpageImprover.handleWantedChange(index, improvementObj, false);
-      },
-      'wantedYes': function(index, improvementObj) {
-        HDLmWebpageImprover.handleWantedChange(index, improvementObj, true);
-      }
-    };
-    let outerObj = stateObj['improvementsObj'];
-    let improvementsArray = (outerObj == null) ? null : outerObj['Improvements'];
-    let improvementsElement = HDLmReactFive.buildImprovementsElement(improvementsArray,
-                                                                     headingWpiWIV1,
-                                                                     handlersObj);
-    let tempFragment = HDLmReactFive.putElementsInFragment([headingElement,
-                                                            urlElement,
-                                                            suggestionElement,
-                                                            checkboxElement,
-                                                            buttonsElement,
-                                                            spinnerElement,
-                                                            improvementsElement]);
-    HDLmReactFive.renderReact(HDLmWebpageImprover.reactRoot, tempFragment);
-  }
-  /* Send a message to the improved webpage (the third tab). The message 
-     is the improvement hash code (with the HDLmClass prefix), a blank,
-     and the action ('hilite' or 'normal'). */
-  static sendHiliteMessage(hashStr, actionStr) {
-    let thirdTab = HDLmWebpageImprover.thirdTab;
-    if (thirdTab == null || thirdTab.closed)
+    if (HDLmWebpageImprover.reactRoot == null)
       return;
-    thirdTab.postMessage(hashStr + ' ' + actionStr, '*');
+    let uiElement = HDLmWebpageImprover.buildUiElement();
+    HDLmReactFive.renderReact(HDLmWebpageImprover.reactRoot, uiElement);
   }
-  /* Determine if this program should run. The path name from the window 
-     location is passed by the caller. This routine returns true if the 
-     program should run and false if it should not. */
-  static shouldProgramRun(windowLocationPathName) {
-    let pathNameLower = windowLocationPathName.toLowerCase();
-    if (pathNameLower.endsWith('index.html'))
-      return true;
-    if (pathNameLower.includes('/webpageimprover') ||
-        pathNameLower.includes('/revenueimprover'))
-      return true;
-    return false;
-  }
-  /* Store the improvements in browser storage. The key is built from 
-     the modified website URL. Nothing is stored until a URL is known. */
-  static storeImprovements(outerObj) {
-    let storageSuffix = HDLmWebpageImprover.stateObj['storageSuffix'];
-    if (storageSuffix == null)
-      return;
-    HDLmImprovements.putImprovements(outerObj, storageSuffix);
-  }
-  /* This routine is called when the user presses the enter key in the URL 
-     input area. The URL is checked and the original webpage is obtained. 
-     The original webpage is then shown in a second tab. The improvements 
-     for the URL are obtained from browser storage. If the URL is not valid 
-     or the webpage can not be obtained, the user is told. */
-  static async urlEnter(inputElement) {
-    let stateObj = HDLmWebpageImprover.stateObj;
-    if (stateObj['urlBusy'] == true || stateObj['improving'] == true)
-      return;
-    let normalResult = HDLmWebpageImprover.normalizeUrl(inputElement.value);
-    if (normalResult['errorText'] != '') {
-      HDLmWebpageImprover.displayErrorMessage(normalResult['errorText']);
-      return;
-    }
-    let urlStr = normalResult['urlStr'];
-    inputElement.value = urlStr;
-    stateObj['urlText'] = urlStr;
-    stateObj['urlBusy'] = true;
-    HDLmWebpageImprover.renderUi();
-    let originalHtml;
+  /* Write a string to a file inside the selected directory handle */
+  static async saveFileToDirectory(directoryHandle, fileName, fileContent) {
     try {
-      originalHtml = await HDLmWebpageImprover.fetchOriginalHtml(urlStr);
+      let fileHandle = await directoryHandle.getFileHandle(fileName, { 'create': true });
+      let writable = await fileHandle.createWritable();
+      await writable.write(fileContent);
+      await writable.close();
+      return null;
     }
     catch (errorObj) {
       console.error(errorObj);
-      stateObj['urlBusy'] = false;
-      HDLmWebpageImprover.renderUi();
-      HDLmWebpageImprover.displayErrorMessage('The webpage could not be obtained from ' + urlStr + ': ' + errorObj.message);
-      return;
+      return 'An error occurred while saving ' + fileName + ': ' + errorObj.message;
     }
-    /* Improvements loaded before a URL was known belong to the first URL */
-    let storageSuffix = HDLmWebpageImprover.getModifiedWebsiteUrl(urlStr);
-    let improvementsObj = HDLmImprovements.getImprovements(storageSuffix);
-    let mergedFlag = false;
-    if (stateObj['storageSuffix'] == null && 
-        HDLmImprovements.countImprovements(stateObj['improvementsObj']) > 0) {
-      improvementsObj = HDLmWebpageImprover.mergeImprovements(improvementsObj, stateObj['improvementsObj']);
-      mergedFlag = true;
-    }
-    stateObj['storageSuffix'] = storageSuffix;
-    stateObj['improvementsObj'] = improvementsObj;
-    if (mergedFlag == true)
-      HDLmWebpageImprover.storeImprovements(improvementsObj);
-    stateObj['improvedHtml'] = null;
-    stateObj['originalHtml'] = originalHtml;
-    stateObj['savedOriginalHtml'] = null;
-    stateObj['urlStr'] = urlStr;
-    stateObj['urlValidatedText'] = urlStr;
-    stateObj['urlBusy'] = false;
-    /* The second tab is created as soon as the original webpage is obtained */
-    HDLmWebpageImprover.openOriginalTab(urlStr);
-    HDLmWebpageImprover.renderUi();
   }
-  /* This routine when called, adds an event listener to the window
-     object. The event listener is used to detect when the user
-     changes the visibility of the browser. */
+  /* Determine whether HDLmWebpageImprover should run for the given pathname */
+  static shouldProgramRun(pathName) {
+    if (typeof(pathName) != 'string')
+      return false;
+    let lowerPath = pathName.toLowerCase();
+    if (lowerPath.endsWith('index.html'))
+      return true;
+    if (lowerPath.indexOf('/webpageimprover') >= 0 ||
+        lowerPath.indexOf('/revenueimprover') >= 0)
+      return true;
+    return false;
+  }
+  /* Validate and normalize a user-entered URL string */
+  static validateAndNormalizeUrl(rawUrl) {
+    if (typeof(rawUrl) != 'string')
+      return [null, 'The entered URL is not a string'];
+    let trimmedUrl = rawUrl.trim();
+    if (trimmedUrl == '')
+      return [null, 'Please enter a URL'];
+    let candidateUrl = trimmedUrl;
+    if (candidateUrl.startsWith('//'))
+      candidateUrl = 'https:' + candidateUrl;
+    else if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidateUrl))
+      candidateUrl = 'https://' + candidateUrl;
+    let urlObj = null;
+    try {
+      urlObj = new URL(candidateUrl);
+    }
+    catch (errorObj) {
+      return [null, 'Invalid URL: ' + errorObj.message];
+    }
+    if (urlObj.protocol != 'http:' && urlObj.protocol != 'https:')
+      return [null, 'Invalid URL protocol: ' + urlObj.protocol];
+    let hostName = urlObj.hostname;
+    if (hostName == null || hostName == '' || hostName.indexOf(' ') >= 0)
+      return [null, 'Invalid URL host name'];
+    if (hostName.toLowerCase() != 'localhost' && hostName.indexOf('.') < 0)
+      return [null, 'Invalid URL host name: ' + hostName];
+    return [urlObj.href, null];
+  }
+  /* Add a visibilitychange event listener to the window */
   static visibilityChangeAdd() {
     window.addEventListener('visibilitychange', (event) => {
       HDLmWebpageImprover.visibilityChangeDone(event);
     });
   }
-  /* This routine is called when the user changes the visibility
-     of the browser. The routine is used to resolve the promise that
-     was created before the user changed the visibility of the browser. */
+  /* Handle visibilitychange events */
   static visibilityChangeDone(event) {
-    /* Count the number of times the user makes the browser hidden */
     if (document.visibilityState == 'hidden')
       HDLmWebpageImprover.visibilityChangeHiddenCount++;
-    /* Count the number of times the user makes the browser visible */
     if (document.visibilityState == 'visible')
       HDLmWebpageImprover.visibilityChangeVisibleCount++;
-    if (document.visibilityState == 'hidden'      &&
+    if (document.visibilityState == 'hidden' &&
         HDLmWebpageImprover.visibilityChangeHiddenCount > 1 &&
         HDLmWebpageImprover.visibilityChangeHiddenCount > HDLmWebpageImprover.visibilityChangeVisibleCount &&
         HDLmWebpageImprover.visibilityChangeResolveFunction != null)
       HDLmWebpageImprover.visibilityChangeResolveFunction('The visibility of the browser was hidden');
   }
 }
-/* The function that resolves the before unload promise */
 HDLmWebpageImprover.beforeUnloadResolveFunction = null;
-/* The timers that return an improvement to normal. There is one timer
-   for each improvement hash. */
-HDLmWebpageImprover.hiliteTimers = {};
-/* The React root for the first tab */
+HDLmWebpageImprover.createRuleChecked = false;
+HDLmWebpageImprover.enteredUrlText = '';
+HDLmWebpageImprover.improvedHtml = null;
+HDLmWebpageImprover.improvedTabWindow = null;
+HDLmWebpageImprover.improvementsObj = null;
+HDLmWebpageImprover.isFetchingUrl = false;
+HDLmWebpageImprover.isImproving = false;
+HDLmWebpageImprover.originalHtml = null;
+HDLmWebpageImprover.originalTabWindow = null;
+HDLmWebpageImprover.originalUrl = '';
 HDLmWebpageImprover.reactRoot = null;
-/* The second tab shows the original webpage */
-HDLmWebpageImprover.secondTab = null;
-/* The state of the webpage improver. The state is used to build the React
-   elements each time the elements are rendered. */
-HDLmWebpageImprover.stateObj = {
-  'createRule': false,
-  'improvedHtml': null,
-  'improvementsObj': null,
-  'improving': false,
-  'originalHtml': null,
-  'savedOriginalHtml': null,
-  'storageSuffix': null,
-  'suggestionText': '',
-  'urlBusy': false,
-  'urlStr': null,
-  'urlText': '',
-  'urlValidatedText': null
-};
-/* The third tab shows the improved webpage */
-HDLmWebpageImprover.thirdTab = null;
-/* The counts and function used to handle visibility changes */
+HDLmWebpageImprover.suggestionText = '';
+HDLmWebpageImprover.urlValid = false;
 HDLmWebpageImprover.visibilityChangeHiddenCount = 0;
 HDLmWebpageImprover.visibilityChangeResolveFunction = null;
 HDLmWebpageImprover.visibilityChangeVisibleCount = 0;

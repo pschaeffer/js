@@ -2138,10 +2138,12 @@ class HDLmAI {
     llmModelStr = 'meta-llama/llama-4-scout';
     llmModelStr = 'meta-llama/llama-4-maverick';
     llmModelStr = 'anthropic/claude-fable-5';
+    llmModelStr = 'anthropic/claude-fable-5.2';
     llmModelStr = 'anthropic/claude-opus-5';
     llmModelStr = 'anthropic/claude-opus-5.5';
     llmModelStr = 'anthropic/claude-opus-5';
     llmModelStr = 'anthropic/claude-fable-5';
+    llmModelStr = 'anthropic/claude-fable-5.2';
     llmModelStr = 'anthropic/claude-opus-5';
     llmModelStr = 'anthropic/claude-opus-5.5';
     llmModelStr = 'meta/muse-spark-1.3-contributor'; 
@@ -2151,7 +2153,10 @@ class HDLmAI {
     llmModelStr = 'mistralai/mistral-nemo';
     llmModelStr = 'meta/muse-spark-1.3-contributor';
     llmModelStr = 'openai/gpt-6-astra';
+    llmModelStr = 'google/gemini-4-neon';
     llmModelStr = 'anthropic/claude-haiku-5.5';
+    llmModelStr = 'anthropic/claude-opus-5';
+    llmModelStr = 'google/gemini-4-neon';
     llmModelStr = 'anthropic/claude-opus-5';
     let aiResult = {};
     let retryCount = 0;
@@ -2490,6 +2495,8 @@ class HDLmAI {
       typeStr = 'Wps';
     else if (versionAI == 'openRouterWsiWIV1')
       typeStr = 'Wsi';
+    else if (versionAI == 'openRouterWsoWIV1')
+      typeStr = 'Wso';
     /* Set the AI version string based on the AI version passed in */
     if (versionAI == 'OpenAINew' || 
         versionAI == 'OpenAIOld')
@@ -2503,7 +2510,8 @@ class HDLmAI {
              versionAI == 'openRouterWmcWMV1' ||
              versionAI == 'openRouterWpiWIV1' ||
              versionAI == 'openRouterWpsWIV1' ||
-             versionAI == 'openRouterWsiWIV1')
+             versionAI == 'openRouterWsiWIV1' ||
+             versionAI == 'openRouterWsoWIV1')
       versionStr = 'OpenRouter';
     /* Get the start time for the WebSockets call */
     let startTime = Date.now();  

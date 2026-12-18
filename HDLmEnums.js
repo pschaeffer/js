@@ -455,18 +455,19 @@ Object.freeze(HDLmUnReTypes);
 /* The enum below defines the stages of webpage AI improver processing. 
    Webpage AI improver processing takes many stages. They are defined 
    below. */
-let HDLmWebAiiImproverStageTypes = {
+let HDLmWebAiImproverStageTypes = {
    "none":              0,
    "getConfigs":        1,
    "setTitle":          2,
    "checkServerStatus": 3,
    "showWebpageUi":     4,
-   "visibilityChange":  5
+   "beforeUnload":      5,
+   "visibilityChange":  6
 };
-HDLmWebAiiImproverStageTypes.toString = function (enumVl) {
-  return Object.keys(HDLmWebAiiImproverStageTypes).filter(key => (HDLmWebAiiImproverStageTypes[key] == enumVl))[0];
+HDLmWebAiImproverStageTypes.toString = function (enumVl) {
+  return Object.keys(HDLmWebAiImproverStageTypes).filter(key => (HDLmWebAiImproverStageTypes[key] == enumVl))[0];
 }
-Object.freeze(HDLmWebAiiImproverStageTypes);
+Object.freeze(HDLmWebAiImproverStageTypes);
 /* The enum below defines the stages of webpage MCP adder processing.
    Webpage MCP adder processing takes many stages. They are defined below. */
 let HDLmWebMcpAdderStageTypes = {
@@ -542,3 +543,18 @@ HDLmWebsiteImproverStageTypes.toString = function (enumVl) {
   return Object.keys(HDLmWebsiteImproverStageTypes).filter(key => (HDLmWebsiteImproverStageTypes[key] == enumVl))[0];
 }
 Object.freeze(HDLmWebsiteImproverStageTypes);
+/* The enum below defines the stages of website offers adder processing.
+   Website offers adder processing takes many stages. They are defined below. */
+let HDLmWebsiteOffersAdderStageTypes = {
+   "none":              0,
+   "getConfigs":        1,
+   "setTitle":          2,
+   "checkServerStatus": 3,
+   "showWebsiteUi":     4,
+   "beforeUnload":      5,
+   "visibilityChange":  6
+};
+HDLmWebsiteOffersAdderStageTypes.toString = function (enumVl) {
+  return Object.keys(HDLmWebsiteOffersAdderStageTypes).filter(key => (HDLmWebsiteOffersAdderStageTypes[key] == enumVl))[0];
+}
+Object.freeze(HDLmWebsiteOffersAdderStageTypes);
