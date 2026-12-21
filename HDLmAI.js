@@ -2339,10 +2339,10 @@ class HDLmAI {
     /* Return the improved HTML (in an object) to the caller */
     return improvementContentObj;
   };
-  /* This routine gets an improved website from Open Router
+  /* This routine gets a modified website from Open Router
      Because this routine uses await, it only be used in
      an async function. */
-  static async openRouterImproveWebsiteV1(currentUrl,
+  static async openRouterModifyWebsiteV1(currentUrl,
                                           suggestionText,
                                           versionAI,
                                           chatTemplates, 
@@ -2359,14 +2359,14 @@ class HDLmAI {
     let improvementContentObj;    
     /* This is the main retry loop */ 
     while (true) {      
-      /* Invoke the low-level routine to get the improved website from Open Router */                   
-      improvementContentObj = await HDLmAILow.openRouterImproveWebsiteV1(llmModelStr,
-                                                                         currentUrl,
-                                                                         suggestionText,
-                                                                         versionAI,
-                                                                         chatTemplates, 
-                                                                         responseFormat,
-                                                                         responseSchema);    
+      /* Invoke the low-level routine to get the modified website from Open Router */                   
+      improvementContentObj = await HDLmAILow.openRouterModifyWebsiteV1(llmModelStr,
+                                                                        currentUrl,
+                                                                        suggestionText,
+                                                                        versionAI,
+                                                                        chatTemplates, 
+                                                                        responseFormat,
+                                                                        responseSchema);    
                                                                        
       /* Check if the function returned a null value and if so, retry
          in some cases */ 

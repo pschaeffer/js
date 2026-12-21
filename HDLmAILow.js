@@ -192,16 +192,16 @@ class HDLmAILow {
     console.log('HDLmAILow.openRouterModifyWebpageV1: returning improvementContentObj = ' + improvementContentObj);
     return improvementContentObj;
   };
-  /* This routine gets an improved website from Open Router
+  /* This routine gets a modified website from Open Router
      Because this routine uses await, it only be used in
      an async function. */
-  static async openRouterImproveWebsiteV1(llmModelStr,
-                                          currentUrl,
-                                          suggestionText,
-                                          versionAI,
-                                          chatTemplates, 
-                                          responseFormat,
-                                          responseSchema) {    
+  static async openRouterModifyWebsiteV1(llmModelStr,
+                                         currentUrl,
+                                         suggestionText,
+                                         versionAI,
+                                         chatTemplates, 
+                                         responseFormat,
+                                         responseSchema) {    
     /* Build the context prompt */
     let contextPrompt = HDLmAI.promptContextBothStr(chatTemplates,
                                                     'context');
@@ -219,7 +219,7 @@ class HDLmAILow {
        on the server and not be exposed to the client. */
     let improvementResponse;
     let openRouterModel = 'dummyModel';             
-    console.log('HDLmAI.openRouterImproveWebsiteV1: currentUrl = ' + currentUrl);
+    console.log('HDLmAI.The server status requestV1: currentUrl = ' + currentUrl);
     let webpageServerPrompt = HDLmAI.replaceTemplateStrings(chatTemplates, 
                                                             'webpageServer', 
                                                             currentUrl,

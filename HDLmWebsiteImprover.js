@@ -451,7 +451,7 @@ class HDLmWebsiteImprover {
       HDLmWebsiteImprover.isFetchingUrl = false;
     }
   }
-  /* Improve the website using HDLmAI.openRouterImproveWebsiteV1 and save
+  /* Improve the website using HDLmAI.openRouterModifyWebsiteV1 and save
      the improved webpages and the improvements in the directory selected
      by the user. Each improved webpage is used (to store a rule, if wanted)
      as soon as it is available. */
@@ -459,12 +459,13 @@ class HDLmWebsiteImprover {
     let failedCount = 0;
     let aiResult = null;
     try {
-      aiResult = await HDLmAI.openRouterImproveWebsiteV1(startUrl,
-                                                         HDLmWebsiteImprover.suggestionText.trim(),
-                                                         useAIVersionWsiWIV1,
-                                                         openRouterChatTemplatesWsiWIV1,
-                                                         openRouterResponseFormatTypeJsonObjectWsiWIV1,
-                                                         openRouterResponseJsonSchemaImproverWsiWIV1);
+      aiResult = await HDLmAI.openRouterModifyWebsiteV1(llmModelStr,
+                                                        startUrl,
+                                                        HDLmWebsiteImprover.suggestionText.trim(),
+                                                        useAIVersionWsiWIV1,
+                                                        openRouterChatTemplatesWsiWIV1,
+                                                        openRouterResponseFormatTypeJsonObjectWsiWIV1,
+                                                        openRouterResponseJsonSchemaImproverWsiWIV1);
     }
     catch (errorObj) {
       console.error(errorObj);
